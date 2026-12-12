@@ -85,7 +85,46 @@ const Dpo: Provider = {
   confirm: (ref) => dpoConfirm(ref),
 };
 
-export const providers: Record<string, Provider> = { stripe: Stripe, dpo: Dpo, ...gateways };
+// ---------------- PayPal ----------------
+const paypalBase = () => base("PAYPAL_API_BASE", env.PAYPAL_ENV === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com");
+async function paypal(path: string, body?: unknown) {
+  const auth = await call(paypalBase() + "/v1/oauth2/token", {
+    method: "POST", body: "grant_type=client_credentials",
+    headers: { authorization: "Basic " + btoa(`${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`), "content-type": "application/x-www-form-urlencoded" },
+  });
+  return call(paypalBase() + path, { method: "POST", headers: { authorization: `Bearer ${auth.access_token}`, "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+}
+const PayPal: Provider = {
+  keys: ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_PLAN_ID", "PAYPAL_WEBHOOK_ID"],
+  label: "PayPal", methods: "PayPal balance, cards", recurring: () => true,
+  enabled: () => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET && env.PAYPAL_PLAN_ID && env.PAYPAL_WEBHOOK_ID),
+  async checkout(u) {
+    const s = await paypal("/v1/billing/subscriptions", {
+      plan_id: env.PAYPAL_PLAN_ID, custom_id: u.id,
+      application_context: { brand_name: "ONMCONNECT", return_url: back("paypal") + "&status=success", cancel_url: back("paypal") + "&status=cancelled" },
+    });
+    await setSub(u.id, "paypal", s.id, "pending");
+    return { url: s.links.find((l: any) => l.rel === "approve").href };
+  },
+  async cancel(s) { await paypal(`/v1/billing/subscriptions/${s.provider_ref}/cancel`, { reason: "Cancelled by member" }); },
+  async webhook(raw, req) {
+    const h = (n: string) => req.headers.get("paypal-" + n);
+    const e = JSON.parse(raw);
+    const v = await paypal("/v1/notifications/verify-webhook-signature", {
+      transmission_id: h("transmission-id"), transmission_time: h("transmission-time"), cert_url: h("cert-url"), auth_algo: h("auth-algo"),
+      transmission_sig: h("transmission-sig"), webhook_id: env.PAYPAL_WEBHOOK_ID, webhook_event: e,
+    });
+    if (v.verification_status !== "SUCCESS") fail(400, "Bad signature");
+    const r = e.resource;
+    const ref = e.event_type === "PAYMENT.SALE.COMPLETED" ? r.billing_agreement_id : r.id;
+    const [s] = await sql`select * from subscriptions where provider = 'paypal' and provider_ref = ${ref ?? ""}`;
+    if (!s) return;
+    if (e.event_type === "PAYMENT.SALE.COMPLETED") { await setSub(s.user_id, "paypal", ref, "active"); await settle(s.user_id, "paypal", r.id, Math.round(Number(r.amount.total) * 100), r.amount.currency); }
+    if (/BILLING\.SUBSCRIPTION\.(CANCELLED|SUSPENDED|EXPIRED)/.test(e.event_type)) await sql`update subscriptions set status = 'canceled', canceled_at = now() where id = ${s.id}`;
+  },
+};
+
+export const providers: Record<string, Provider> = { stripe: Stripe, paypal: PayPal, dpo: Dpo, ...gateways };
 const enabled = (id: string) => (providers[id]?.enabled() ? providers[id] : fail(400, "This payment method is not available"));
 
 route("GET", "/api/billing/providers", () =>

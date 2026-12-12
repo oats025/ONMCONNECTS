@@ -27,7 +27,7 @@ Tables are created automatically at start. `bun run seed` adds fictional SAMPLE 
 
 ## What is tested, and what is not
 `DATABASE_URL=<EMPTY throwaway database> bun test` (it wipes that database) covers registration,
-trial, moderation, search, file access, messaging, expiry, all three payment paths, admin and security.
+trial, moderation, search, file access, messaging, expiry, all four payment paths, admin and security.
 Payment gateways and email were **simulated**. Before launch, make a real test payment, a renewal and a
 cancellation with every gateway you switch on, and check an email arrives.
 
@@ -51,7 +51,7 @@ cancellation with every gateway you switch on, and check an email arrives.
 ## Rules built in
 - The trial starts when the email is verified, with no card. Trial members have full access.
 - Paid months are added after the trial or current period, so paying early loses nothing.
-- Payments: bank card (Stripe auto-renews; DPO Pay is a prepaid month) and cryptocurrency (prepaid month).
+- Payments: PayPal (auto-renews), bank card (Stripe auto-renews; DPO Pay is a prepaid month) and cryptocurrency (prepaid month).
   Admin → Payments shows which are on and what is missing.
 - New and edited listings wait for approval. Expired members' listings are hidden (configurable).
 - Licence files are visible only to the owner and administrators.

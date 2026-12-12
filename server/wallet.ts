@@ -30,7 +30,7 @@ async function stripeBalance() {
 route("GET", "/api/admin/wallet", async (c) => {
   requireAdmin(c.user);
   const rows = await sql`select k.id, coalesce(p.cents, 0)::int as collected, coalesce(w.cents, 0)::int as withdrawn
-    from (values ('stripe'), ('dpo'), ('nowpayments')) k(id)
+    from (values ('stripe'), ('paypal'), ('dpo'), ('nowpayments')) k(id)
     left join (select provider, sum(amount_cents) as cents from payments where status = 'paid' group by 1) p on p.provider = k.id
     left join (select provider, sum(amount_cents) as cents from withdrawals where status = 'sent' group by 1) w on w.provider = k.id`;
   let live: any = null, live_error = "";
@@ -81,7 +81,7 @@ route("POST", "/api/admin/wallet/withdraw", async (c) => {
 
 route("POST", "/api/admin/wallet/record", async (c) => {
   const owner = requireAdmin(c.user), b = await c.body();
-  if (!["dpo", "nowpayments"].includes(b.provider)) fail(400, "Choose DPO Pay or cryptocurrency");
+  if (!["paypal", "dpo", "nowpayments"].includes(b.provider)) fail(400, "Choose PayPal, DPO Pay or cryptocurrency");
   const amount = cents(b.amount), note = text(b.note, "Note", { required: false, max: 300 });
   await sql`insert into withdrawals (request_id, provider, amount_cents, method, status, note) values (gen_random_uuid(), ${b.provider}, ${amount}, 'recorded by you', 'sent', ${note})`;
   await sql`insert into audit (admin_id, action, target) values (${owner.id}, 'record-withdrawal', ${b.provider})`;

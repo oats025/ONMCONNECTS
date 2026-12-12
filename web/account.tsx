@@ -26,7 +26,7 @@ function Billing() {
     const ref = provider === "dpo" ? q.get("TransactionToken") : q.get("ref");
     setMsg("Confirming your payment…");
     const done = () => { refresh(); history.reload(); setMsg("Thank you. If your membership does not update within a few minutes, contact support."); };
-    if (provider !== "stripe") api("/billing/confirm", { provider, ref: ref || "return" }).then(done).catch((e) => { setMsg(""); setError(e.message); });
+    if (!["stripe", "paypal"].includes(provider)) api("/billing/confirm", { provider, ref: ref || "return" }).then(done).catch((e) => { setMsg(""); setError(e.message); });
     else setTimeout(done, 3000);
   }, []);
   const pay = async (id: string) => {

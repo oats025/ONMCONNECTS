@@ -6,6 +6,7 @@ const PORT = 3911, BASE = `http://localhost:${PORT}`, GW = 3912;
 Object.assign(process.env, {
   TRUST_PROXY: "true", OWNER_EMAIL: "Boss@Example.com", ADMIN_PATH: "hq-test-door", ADMIN_SETUP_KEY: "setup-key-for-tests-only", APP_URL: BASE, DATA_DIR: "/tmp/onm-test-data",
   STRIPE_SECRET_KEY: "sk_test", STRIPE_WEBHOOK_SECRET: "whsec", STRIPE_API_BASE: `http://localhost:${GW}`,
+  PAYPAL_CLIENT_ID: "id", PAYPAL_CLIENT_SECRET: "s", PAYPAL_PLAN_ID: "P-1", PAYPAL_WEBHOOK_ID: "W", PAYPAL_API_BASE: `http://localhost:${GW}`,
   DPO_COMPANY_TOKEN: "ct", DPO_SERVICE_TYPE: "1", DPO_API_URL: `http://localhost:${GW}/dpo`,
   NOWPAYMENTS_API_KEY: "n", NOWPAYMENTS_IPN_SECRET: "ipn", NOWPAYMENTS_API_BASE: `http://localhost:${GW}`,
   RESEND_API_KEY: "re", RESEND_API_BASE: `http://localhost:${GW}`,
@@ -24,6 +25,9 @@ beforeAll(async () => {
     if (p === "/v1/payouts") { payouts.push({ body, key: req.headers.get("idempotency-key") }); return J({ id: "po_" + payouts.length }); }
     if (p === "/v1/checkout/sessions") return J({ url: "https://stripe.test/pay" });
     if (p.startsWith("/v1/subscriptions/")) return J({});
+    if (p === "/v1/oauth2/token") return J({ access_token: "t" });
+    if (p === "/v1/notifications/verify-webhook-signature") return J({ verification_status: "SUCCESS" });
+    if (p === "/v1/billing/subscriptions") return J({ id: "I-PP", links: [{ rel: "approve", href: "https://paypal.test/a" }] });
     if (p === "/dpo") return new Response(body.includes("createToken") ? "<API3G><Result>000</Result><TransToken>DPO-TOKEN-1</TransToken></API3G>" : "<API3G><Result>000</Result></API3G>");
     if (p === "/v1/invoice") { cryptoRef = JSON.parse(body).order_id; return J({ invoice_url: "https://crypto.test" }); }
     if (p === "/v1/payment/77") return J({ payment_status: "finished", order_id: cryptoRef, price_amount: 50, price_currency: "usd" });
@@ -203,8 +207,8 @@ test("crypto requires a correctly signed notice, and only the chosen methods exi
   expect((await me(cr)).membership.state).toBe("active");
 
   const list = (await req(null, "GET", "/api/billing/providers")).data;
-  expect(list.map((p: any) => p.id)).toEqual(["stripe", "dpo", "nowpayments"]);
-  for (const provider of ["paypal", "manual", "payfast"]) expect((await req(cr, "POST", "/api/billing/checkout", { provider })).status).toBe(400);
+  expect(list.map((p: any) => p.id)).toEqual(["stripe", "paypal", "dpo", "nowpayments"]);
+  for (const provider of ["manual", "payfast"]) expect((await req(cr, "POST", "/api/billing/checkout", { provider })).status).toBe(400);
   expect((await req(cr, "GET", "/api/admin/gateways")).status).toBe(404);
   expect((await req(admin, "GET", "/api/admin/gateways")).data.every((g: any) => g.enabled)).toBe(true);
 });
@@ -294,4 +298,14 @@ test("owner sign-up happens once, at the secret address, with the setup key", as
   expect((await setup({}, "9.0.0.6")).status).toBe(404); // closed for good
   expect((await req(null, "GET", "/hq-test-door")).data).toContain('content="signin"');
   expect(JSON.stringify((await req(null, "GET", "/api/owners")).data)).not.toContain("The Owner");
+});
+
+test("PayPal subscriptions are credited only after PayPal's signed notice", async () => {
+  const pp = await join("pp@example.com", "investor"); await expire(pp);
+  expect((await req(pp, "POST", "/api/billing/checkout", { provider: "paypal" })).data.url).toContain("paypal.test");
+  expect((await me(pp)).membership.state).toBe("expired");
+  await req(null, "POST", "/api/webhooks/paypal", { event_type: "PAYMENT.SALE.COMPLETED", resource: { id: "SALE1", billing_agreement_id: "I-PP", amount: { total: "50.00", currency: "USD" } } });
+  expect((await me(pp)).membership.state).toBe("active");
+  await req(null, "POST", "/api/webhooks/paypal", { event_type: "PAYMENT.SALE.COMPLETED", resource: { id: "SALE1", billing_agreement_id: "I-PP", amount: { total: "50.00", currency: "USD" } } });
+  expect((await sql`select count(*)::int as n from payments where provider = 'paypal'`)[0].n).toBe(1); // never twice
 });

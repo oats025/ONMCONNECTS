@@ -20,7 +20,7 @@ const usd = (n: number) => "US$" + n.toLocaleString(undefined, { maximumFraction
 const day = (s: string) => new Date(s + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const month = (s: string) => new Date(s + "-01T00:00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" });
 const words = (s: string) => s.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-const METHOD: Record<string, string> = { stripe: "Bank card (Stripe)", dpo: "Bank card (DPO Pay)", nowpayments: "Cryptocurrency" };
+const METHOD: Record<string, string> = { stripe: "Bank card (Stripe)", paypal: "PayPal", dpo: "Bank card (DPO Pay)", nowpayments: "Cryptocurrency" };
 
 function Analytics() {
   const { data: a, error } = useLoad("/admin/analytics");
@@ -78,12 +78,12 @@ function Wallet() {
     <h2>Your accounts</h2>
     <Table head={["Method", "Connected", "Collected", "Withdrawn", "Difference", "Where to withdraw"]}>{w.accounts.map((x: any) => <tr key={x.id}><td>{x.label}</td><td><span className={"badge " + (x.connected ? "ok" : "")}>{x.connected ? "Yes" : "No"}</span></td>
       <td>{money(x.collected_cents)}</td><td>{money(x.withdrawn_cents)}</td><td>{money(x.collected_cents - x.withdrawn_cents)}</td>
-      <td>{x.id === "stripe" ? "The form above" : x.id === "dpo" ? "Your DPO Pay merchant account" : "Your NOWPayments account or crypto wallet"}</td></tr>)}</Table>
+      <td>{x.id === "stripe" ? "The form above" : x.id === "paypal" ? "Your PayPal account" : x.id === "dpo" ? "Your DPO Pay merchant account" : "Your NOWPayments account or crypto wallet"}</td></tr>)}</Table>
 
-    <h2>Note a DPO or crypto withdrawal</h2>
+    <h2>Note a PayPal, DPO or crypto withdrawal</h2>
     <p className="muted">This only keeps your records straight. It does not move any money.</p>
     <Form className="panel form" submit="Save note" onSubmit={async (v, form) => { await api("/admin/wallet/record", v); form.reset(); reload(); }}>
-      <label><span>Method</span><select name="provider"><option value="dpo">Bank card (DPO Pay)</option><option value="nowpayments">Cryptocurrency</option></select></label>
+      <label><span>Method</span><select name="provider"><option value="paypal">PayPal</option><option value="dpo">Bank card (DPO Pay)</option><option value="nowpayments">Cryptocurrency</option></select></label>
       <label><span>Amount (US$) *</span><input name="amount" inputMode="decimal" required /></label>
       <label><span>Note (optional)</span><input name="note" maxLength={300} /></label>
     </Form>
