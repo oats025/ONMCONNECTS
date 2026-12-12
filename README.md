@@ -1,0 +1,66 @@
+# ONMCONNECT
+
+Mining marketplace and investment network. One Bun server, PostgreSQL, a React front end.
+The server needs no installed packages; the website is already built into `public/assets`.
+
+## Try it on your computer
+With Docker: `docker compose up --build`, open http://localhost:3000.
+Without Docker (needs Bun and PostgreSQL): `DATABASE_URL=postgres://... bun server/index.ts`
+
+**Admin access:** set `OWNER_EMAIL` to your address, then register and verify that address. Only that account
+can be administrator. Without `OWNER_EMAIL`, you can grant it by command instead:
+
+    docker compose exec app bun server/cli.ts make-admin you@example.com
+
+Tables are created automatically at start. `bun run seed` adds fictional SAMPLE data (development only).
+
+## Put it online
+1. Host: any service that runs a Dockerfile and keeps it running (Render, Railway, Fly.io, a VPS).
+   Run **one instance**: live chat and rate limits are held in memory.
+2. Database: managed PostgreSQL. On Supabase use the *session* connection string.
+3. Files: attach a persistent disk at `/data`, or set the S3_* values for a private bucket.
+   Without one of these, uploads vanish on redeploy.
+4. Copy the settings in `.env.example` into the host. `APP_URL` must be your https address.
+5. Email: verify your domain at resend.com and set `RESEND_API_KEY`.
+6. Payments: add keys for the methods you have accounts for. Start with each provider's test mode.
+7. Turn on automatic database backups.
+
+## What is tested, and what is not
+`DATABASE_URL=<EMPTY throwaway database> bun test` (it wipes that database) covers registration,
+trial, moderation, search, file access, messaging, expiry, all three payment paths, admin and security.
+Payment gateways and email were **simulated**. Before launch, make a real test payment, a renewal and a
+cancellation with every gateway you switch on, and check an email arrives.
+
+## Owner admin
+1. Set `OWNER_EMAIL`, `ADMIN_PATH` (your secret address) and `ADMIN_SETUP_KEY` on the server.
+2. Visit `https://yourdomain.com/<ADMIN_PATH>` and create the owner account. Sign-up then closes for good.
+3. Bookmark that address and sign in there. `/admin` and the admin API answer "not found" to everyone else.
+- **Analytics:** visitors and page views (cookie-free), money received, new members, top pages and listings.
+- **Wallet:** the site holds no money. "Withdraw" asks Stripe to pay your bank (asks for your password).
+  Set Stripe payouts to Manual if you want to choose when. DPO Pay and crypto are withdrawn on their own sites;
+  you can note those here. A restricted Stripe key needs read access to Balance and write access to Payouts.
+
+## Before launch
+- [ ] Lawyer review of Terms and Privacy (Admin → Content). They are drafts.
+- [ ] Confirm which licences apply to a marketplace advertising gold, diamonds and mines in your country.
+- [ ] Ask each payment provider whether they accept a mining marketplace.
+- [ ] Add your own photograph: Admin → Content → Homepage photograph.
+- [ ] Decide your refund policy.
+- [ ] Independent security review. Consider virus scanning for uploads.
+
+## Rules built in
+- The trial starts when the email is verified, with no card. Trial members have full access.
+- Paid months are added after the trial or current period, so paying early loses nothing.
+- Payments: bank card (Stripe auto-renews; DPO Pay is a prepaid month) and cryptocurrency (prepaid month).
+  Admin → Payments shows which are on and what is missing.
+- New and edited listings wait for approval. Expired members' listings are hidden (configurable).
+- Licence files are visible only to the owner and administrators.
+- Staff can read a private conversation only if a participant reported it, and the access is logged.
+
+## Not included
+Automated ID/company checks (you review documents by hand), escrow for deals, SMS, other languages,
+multiple currencies, two-factor sign-in, and self-service account deletion.
+
+## Layout
+`server/` API, billing, jobs, schema · `web/` pages · `shared/config.ts` price, minerals, countries, form fields ·
+`tests/` end-to-end tests. After changing `web/`, run `bun install && bun run build`.

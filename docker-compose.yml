@@ -1,0 +1,18 @@
+# Local trial run: docker compose up --build  ->  http://localhost:3000
+# Verification links are printed in the log (docker compose logs app).
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: localonly, POSTGRES_DB: onm }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 3s, retries: 20 }
+  app:
+    build: .
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      NODE_ENV: development
+      APP_URL: http://localhost:3000
+      DATABASE_URL: postgres://postgres:localonly@db:5432/onm
+    volumes: ["files:/data"]
+    depends_on: { db: { condition: service_healthy } }
+volumes: { db: {}, files: {} }

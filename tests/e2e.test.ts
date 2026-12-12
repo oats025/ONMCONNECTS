@@ -1,0 +1,297 @@
+// Needs an EMPTY PostgreSQL database in DATABASE_URL (it is wiped). Run: DATABASE_URL=... bun test
+import { test, expect, beforeAll, afterAll } from "bun:test";
+import { createHmac } from "node:crypto";
+
+const PORT = 3911, BASE = `http://localhost:${PORT}`, GW = 3912;
+Object.assign(process.env, {
+  TRUST_PROXY: "true", OWNER_EMAIL: "Boss@Example.com", ADMIN_PATH: "hq-test-door", ADMIN_SETUP_KEY: "setup-key-for-tests-only", APP_URL: BASE, DATA_DIR: "/tmp/onm-test-data",
+  STRIPE_SECRET_KEY: "sk_test", STRIPE_WEBHOOK_SECRET: "whsec", STRIPE_API_BASE: `http://localhost:${GW}`,
+  DPO_COMPANY_TOKEN: "ct", DPO_SERVICE_TYPE: "1", DPO_API_URL: `http://localhost:${GW}/dpo`,
+  NOWPAYMENTS_API_KEY: "n", NOWPAYMENTS_IPN_SECRET: "ipn", NOWPAYMENTS_API_BASE: `http://localhost:${GW}`,
+  RESEND_API_KEY: "re", RESEND_API_BASE: `http://localhost:${GW}`,
+});
+
+const payouts: { body: string; key: string | null }[] = [];
+const mail: { to: string; subject: string; text: string }[] = [];
+let cryptoRef = "", server: any, gateway: any, sql: any, jobs: any;
+
+beforeAll(async () => {
+  gateway = Bun.serve({ port: GW, async fetch(req) {
+    const p = new URL(req.url).pathname, body = await req.text();
+    const J = (x: unknown) => Response.json(x);
+    if (p === "/emails") { const m = JSON.parse(body); mail.push({ to: m.to[0], subject: m.subject, text: m.text }); return J({}); }
+    if (p === "/v1/balance") return J({ available: [{ currency: "usd", amount: 20000 }], pending: [{ currency: "usd", amount: 5000 }] });
+    if (p === "/v1/payouts") { payouts.push({ body, key: req.headers.get("idempotency-key") }); return J({ id: "po_" + payouts.length }); }
+    if (p === "/v1/checkout/sessions") return J({ url: "https://stripe.test/pay" });
+    if (p.startsWith("/v1/subscriptions/")) return J({});
+    if (p === "/dpo") return new Response(body.includes("createToken") ? "<API3G><Result>000</Result><TransToken>DPO-TOKEN-1</TransToken></API3G>" : "<API3G><Result>000</Result></API3G>");
+    if (p === "/v1/invoice") { cryptoRef = JSON.parse(body).order_id; return J({ invoice_url: "https://crypto.test" }); }
+    if (p === "/v1/payment/77") return J({ payment_status: "finished", order_id: cryptoRef, price_amount: 50, price_currency: "usd" });
+    return new Response("unknown", { status: 404 });
+  } });
+  const lib = await import("../server/lib"); sql = lib.sql;
+  await sql.unsafe("drop schema public cascade; create schema public;");
+  const app = await import("../server/index"); await app.migrate(); await app.migrate();
+  server = app.start(PORT); jobs = await import("../server/jobs");
+});
+afterAll(async () => { server.stop(true); gateway.stop(true); await sql.close(); });
+
+type Client = { cookie: string; id: string; email: string };
+async function req(c: Client | null, method: string, path: string, body?: any, headers: Record<string, string> = {}) {
+  const form = body instanceof FormData, raw = typeof body === "string";
+  const r = await fetch(BASE + path, { method, redirect: "manual", headers: { ...(c ? { cookie: c.cookie } : {}), ...(body && !form ? { "content-type": "application/json" } : {}), ...headers }, body: body ? (form || raw ? body : JSON.stringify(body)) : undefined });
+  const t = await r.text(); let data: any = t; try { data = JSON.parse(t); } catch {}
+  return { status: r.status, data, headers: r.headers };
+}
+const waitMail = async (to: string, subject: RegExp) => { for (let i = 0; i < 100; i++) { const m = mail.findLast((x) => x.to === to && subject.test(x.subject)); if (m) return m; await Bun.sleep(30); } throw new Error("no email " + subject + " to " + to); };
+async function join(email: string, account_type: string, verify = true): Promise<Client> {
+  const r = await req(null, "POST", "/api/register", { email, account_type, full_name: email.split("@")[0], company: email.split("@")[0] + " Ltd", phone: "+000" + Math.random().toString().slice(2, 9), country: "Namibia", password: "correct-horse-battery", accept_terms: true, role: "admin" }, { "x-forwarded-for": email });
+  expect(r.status).toBe(201);
+  const c = { cookie: r.headers.get("set-cookie")!.split(";")[0], id: r.data.user.id, email };
+  if (verify) { const token = (await waitMail(email, /Verify/)).text.match(/token=([\w-]+)/)![1]; expect((await req(null, "POST", "/api/verify", { token })).status).toBe(200); }
+  return c;
+}
+const me = async (c: Client) => (await req(c, "GET", "/api/me")).data.user;
+const upload = (c: Client, purpose: string, bytes: string, name: string, listing?: string) => { const f = new FormData(); f.set("file", new File([bytes], name)); f.set("purpose", purpose); if (listing) f.set("listing_id", listing); return req(c, "POST", "/api/files", f); };
+const mine = { kind: "mine", title: "Northern Test Mine", category: "Copper", country: "Namibia", location: "Tsumeb", price: 2500000, op_status: "Producing", ownership: "100% owned", licence_number: "ML-1", licence_authority: "Department of Mines", licence_expiry: "2031-01-01", reserves: "10Mt", capacity: "1Mt", infrastructure: "Plant", description: "A test operation", seller_contact: "secret@example.com" };
+const mineral = { kind: "mineral", title: "Chrome concentrate", category: "Chrome", country: "South Africa", location: "Rustenburg", quantity: 5000, unit: "tonnes", price: 220, price_unit: "tonne", grade: 42, grade_unit: "%", capacity: "500 t/month", min_order: "100 t", export: "Available for export", description: "Test concentrate" };
+
+let admin: Client, owner: Client, investor: Client, other: Client, mineId: string, chromeId: string, convId: string, assay: string, licence: string;
+const expire = (c: Client) => sql`update users set trial_ends_at = now() - interval '1 day', paid_until = null where id = ${c.id}`;
+
+test("registration, verification and trial", async () => {
+  admin = await join("admin@example.com", "investor");
+  expect((await me(admin)).role).toBe("user"); // role cannot be chosen at sign-up
+  await sql`update users set role = 'admin' where id = ${admin.id}`;
+  owner = await join("owner@example.com", "mine_owner", false);
+  expect((await me(owner)).membership.state).toBe("unverified");
+  expect((await req(owner, "POST", "/api/listings", mine)).status).toBe(403);
+  const token = (await waitMail(owner.email, /Verify/)).text.match(/token=([\w-]+)/)![1];
+  await req(null, "POST", "/api/verify", { token });
+  expect((await req(null, "POST", "/api/verify", { token })).status).toBe(400);
+  const m = (await me(owner)).membership;
+  expect(m.state).toBe("trial");
+  expect(Math.round((new Date(m.trial_ends_at).getTime() - Date.now()) / 864e5)).toBe(7);
+  investor = await join("investor@example.com", "investor"); other = await join("other@example.com", "mineral_buyer");
+  expect((await me(owner)).password_hash).toBeUndefined();
+});
+
+test("listings are moderated, searchable, and gate private fields", async () => {
+  expect((await req(investor, "POST", "/api/listings", mine)).status).toBe(403); // buyers do not publish
+  expect((await req(owner, "POST", "/api/listings", { ...mine, licence_expiry: "2001-01-01" })).status).toBe(400);
+  mineId = (await req(owner, "POST", "/api/listings", mine)).data.id;
+  chromeId = (await req(owner, "POST", "/api/listings", mineral)).data.id;
+  expect((await req(null, "GET", `/api/listings/${mineId}`)).status).toBe(404);
+  assay = (await upload(owner, "assay", "%PDF-1.4 assay", "assay.pdf", mineId)).data.id;
+  licence = (await upload(owner, "licence", "%PDF-1.4 licence", "licence.pdf", mineId)).data.id;
+  expect((await upload(owner, "photo", "<svg onload=alert(1)>", "x.png", mineId)).status).toBe(415);
+  expect((await upload(other, "assay", "%PDF-x", "x.pdf", mineId)).status).toBe(404);
+  expect((await req(owner, "POST", `/api/admin/listings/${mineId}`, { action: "approve" })).status).toBe(404);
+  for (const id of [mineId, chromeId]) expect((await req(admin, "POST", `/api/admin/listings/${id}`, { action: "approve" })).status).toBe(200);
+  const anon = (await req(null, "GET", `/api/listings/${mineId}`)).data;
+  expect(anon.contact).toBeNull(); expect(anon.details.seller_contact).toBeUndefined(); expect(anon.details.reserves).toBe("10Mt");
+  expect(JSON.stringify(anon)).not.toContain(owner.email);
+  expect(anon.files.map((f: any) => f.purpose)).toEqual(["assay"]); expect(anon.files[0].locked).toBe(true);
+  expect((await req(null, "GET", `/api/files/${assay}`)).status).toBe(404);
+  expect((await req(investor, "GET", `/api/files/${assay}`)).status).toBe(200);
+  expect((await req(investor, "GET", `/api/files/${licence}`)).status).toBe(404);
+  expect((await req(admin, "GET", `/api/files/${licence}`)).status).toBe(200);
+  expect((await req(investor, "GET", `/api/listings/${mineId}`)).data.details.seller_contact).toBe("secret@example.com");
+  const s = async (q: string) => (await req(null, "GET", "/api/listings?" + q)).data.items.map((l: any) => l.title);
+  expect(await s("kind=mine&country=Namibia&category=Copper&op_status=Producing&max_price=3000000")).toEqual([mine.title]);
+  expect(await s("kind=mine&max_price=10")).toEqual([]);
+  expect(await s("kind=mineral&q=chrome&min_grade=40&min_quantity=1000&sort=quantity")).toEqual([mineral.title]);
+  expect(await s("kind=mineral&q=%25%27%3B--")).toEqual([]);
+  expect((await req(owner, "PUT", `/api/listings/${chromeId}`, { ...mineral, price: 230 })).status).toBe(200);
+  expect(await s("kind=mineral")).toEqual([]); // edits go back to review
+  await req(admin, "POST", `/api/admin/listings/${chromeId}`, { action: "approve" });
+  expect((await req(admin, "POST", `/api/admin/listings/${mineId}`, { action: "verify_licence" })).status).toBe(200);
+  const page = await req(null, "GET", `/listing/${mineId}`);
+  expect(page.data).toContain("<title>Northern Test Mine, Copper in Namibia | ONMCONNECT</title>");
+  expect((await req(null, "GET", "/sitemap.xml")).data).toContain(mineId);
+  expect((await req(null, "GET", "/..%2fserver%2flib.ts")).status).toBe(404);
+});
+
+test("private messaging, read receipts, realtime, attachments, block and report", async () => {
+  const events: any[] = [];
+  const ws = new WebSocket(`ws://localhost:${PORT}/ws`, { headers: { cookie: owner.cookie } } as any);
+  ws.onmessage = (e) => events.push(JSON.parse(String(e.data)));
+  await new Promise((r) => (ws.onopen = r));
+  const file = (await upload(investor, "attachment", "%PDF-1.4 offer", "offer.pdf")).data.id;
+  convId = (await req(investor, "POST", "/api/conversations", { listing_id: mineId, body: "Interested", files: [file] })).data.id;
+  await Bun.sleep(100);
+  expect(events.some((e) => e.type === "message")).toBe(true); ws.close();
+  expect((await req(owner, "GET", "/api/me")).data.unread).toBe(1);
+  expect((await req(other, "GET", `/api/conversations/${convId}`)).status).toBe(404);
+  expect((await req(other, "GET", `/api/files/${file}`)).status).toBe(404);
+  expect((await req(owner, "GET", `/api/files/${file}`)).status).toBe(200);
+  await req(owner, "GET", `/api/conversations/${convId}`);
+  expect((await req(investor, "GET", `/api/conversations/${convId}`)).data.messages[0].read_at).toBeTruthy();
+  await req(owner, "POST", `/api/blocks/${investor.id}`, {});
+  expect((await req(investor, "POST", `/api/conversations/${convId}`, { body: "hi" })).status).toBe(403);
+  await req(owner, "POST", `/api/blocks/${investor.id}`, {});
+  expect((await req(admin, "GET", `/api/conversations/${convId}`)).status).toBe(404);
+  expect((await req(owner, "POST", "/api/reports", { conversation_id: convId, reason: "Other" })).status).toBe(200);
+  const rep = (await req(admin, "GET", "/api/admin/reports")).data[0];
+  expect((await req(admin, "GET", `/api/admin/reports/${rep.id}/messages`)).data.length).toBe(1);
+  expect((await req(investor, "POST", `/api/saved/${mineId}`, {})).data.saved).toBe(true);
+  expect((await req(investor, "GET", "/api/me/saved")).data.length).toBe(1);
+});
+
+test("expiry locks premium features and hides listings; reminders send once", async () => {
+  await expire(investor); await expire(owner);
+  expect((await req(investor, "POST", "/api/conversations", { listing_id: chromeId, body: "x" })).status).toBe(402);
+  expect((await req(investor, "POST", `/api/conversations/${convId}`, { body: "x" })).status).toBe(402);
+  expect((await req(investor, "GET", `/api/conversations/${convId}`)).status).toBe(200);
+  expect((await req(owner, "POST", "/api/listings", mineral)).status).toBe(402);
+  expect((await req(null, "GET", "/api/listings?kind=mine")).data.total).toBe(0);
+  await jobs.runJobs(); await jobs.runJobs(); await Bun.sleep(300);
+  expect(mail.filter((m) => m.to === investor.email && /trial has ended/.test(m.subject)).length).toBe(1);
+});
+
+test("a card sign-up made during the trial keeps access until the first charge arrives", async () => {
+  const t = await join("early@example.com", "investor");
+  await req(t, "POST", "/api/billing/checkout", { provider: "stripe" });
+  await stripeEvent({ type: "checkout.session.completed", data: { object: { client_reference_id: t.id, subscription: "sub_early" } } });
+  await sql`update subscriptions set created_at = now() - interval '2 days' where provider_ref = 'sub_early'`;
+  await expire(t);
+  expect((await me(t)).membership.state).toBe("trial");
+  await sql`update users set trial_ends_at = now() - interval '4 days' where id = ${t.id}`;
+  await sql`update subscriptions set created_at = now() - interval '6 days' where provider_ref = 'sub_early'`;
+  expect((await me(t)).membership.state).toBe("expired");
+  await sql`delete from users where id = ${t.id}`;
+});
+
+const stripeEvent = (e: unknown, secret = "whsec") => { const raw = JSON.stringify(e), t = Math.floor(Date.now() / 1000); return req(null, "POST", "/api/webhooks/stripe", raw, { "stripe-signature": `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex")}` }); };
+const days = (d: string) => Math.round((new Date(d).getTime() - Date.now()) / 864e5);
+
+test("Stripe: signed webhooks activate once, restore listings, cancel", async () => {
+  expect((await req(owner, "POST", "/api/billing/checkout", { provider: "stripe" })).data.url).toContain("stripe.test");
+  await stripeEvent({ type: "checkout.session.completed", data: { object: { client_reference_id: owner.id, subscription: "sub_1" } } });
+  const invoice = { type: "invoice.paid", data: { object: { id: "in_1", amount_paid: 5000, currency: "usd", subscription: "sub_1" } } };
+  expect((await stripeEvent(invoice, "forged")).status).toBe(400);
+  expect((await me(owner)).membership.state).toBe("expired");
+  await stripeEvent(invoice); await stripeEvent(invoice);
+  const m = (await me(owner)).membership;
+  expect(m.state).toBe("active"); expect(m.auto_renew).toBe(true); expect(days(m.paid_until)).toBeLessThan(32);
+  expect((await req(null, "GET", "/api/listings?kind=mine")).data.total).toBe(1);
+  expect((await req(owner, "POST", "/api/billing/checkout", { provider: "stripe" })).status).toBe(409);
+  expect((await req(owner, "POST", "/api/billing/cancel", {})).status).toBe(200);
+  const after = (await me(owner)).membership;
+  expect(after.auto_renew).toBe(false); expect(after.state).toBe("active");
+});
+
+test("DPO card payments credit only once DPO confirms", async () => {
+  const dp = await join("dp@example.com", "investor"); await expire(dp);
+  const r = (await req(dp, "POST", "/api/billing/checkout", { provider: "dpo" })).data;
+  expect((await me(dp)).membership.state).toBe("expired");
+  expect((await req(dp, "POST", "/api/billing/confirm", { provider: "dpo", ref: r.ref })).data.state).toBe("active");
+  const until = (await me(dp)).membership.paid_until;
+  await req(dp, "POST", "/api/billing/confirm", { provider: "dpo", ref: r.ref }); await jobs.runJobs();
+  expect((await me(dp)).membership.paid_until).toBe(until); // never credited twice
+  const stats = (await req(admin, "GET", "/api/admin/stats")).data;
+  expect(stats.paying).toBe(2); expect(stats.revenue_total).toBe(100); expect(stats.mrr).toBe(0);
+});
+
+test("crypto requires a correctly signed notice, and only the chosen methods exist", async () => {
+  const cr = await join("crypto@example.com", "investor"); await expire(cr);
+  await req(cr, "POST", "/api/billing/checkout", { provider: "nowpayments" });
+  const body = { payment_status: "finished", payment_id: 77, order_id: cryptoRef };
+  const sig = createHmac("sha512", "ipn").update(JSON.stringify({ order_id: cryptoRef, payment_id: 77, payment_status: "finished" })).digest("hex");
+  expect((await req(null, "POST", "/api/webhooks/nowpayments", body, { "x-nowpayments-sig": "bad" })).status).toBe(400);
+  expect((await req(null, "POST", "/api/webhooks/nowpayments", body, { "x-nowpayments-sig": sig })).status).toBe(200);
+  expect((await me(cr)).membership.state).toBe("active");
+
+  const list = (await req(null, "GET", "/api/billing/providers")).data;
+  expect(list.map((p: any) => p.id)).toEqual(["stripe", "dpo", "nowpayments"]);
+  for (const provider of ["paypal", "manual", "payfast"]) expect((await req(cr, "POST", "/api/billing/checkout", { provider })).status).toBe(400);
+  expect((await req(cr, "GET", "/api/admin/gateways")).status).toBe(404);
+  expect((await req(admin, "GET", "/api/admin/gateways")).data.every((g: any) => g.enabled)).toBe(true);
+});
+
+test("only the owner's verified email gets the admin panel", async () => {
+  const boss = await join("boss@example.com", "investor", false);
+  expect((await req(boss, "GET", "/api/admin/stats")).status).toBe(404); // registering the address is not enough
+  const token = (await waitMail(boss.email, /Verify/)).text.match(/token=([\w-]+)/)![1];
+  await req(null, "POST", "/api/verify", { token });
+  expect((await req(boss, "GET", "/api/admin/stats")).status).toBe(200);
+  expect((await req(admin, "GET", "/api/admin/stats")).status).toBe(404); // every other administrator is removed
+  expect((await req(null, "GET", "/api/admin/stats")).status).toBe(404);
+  await sql`update users set role = 'admin' where id = ${admin.id}`; // restore for the tests below
+});
+
+test("analytics and wallet are for the owner only", async () => {
+  const boss = { cookie: (await req(null, "POST", "/api/login", { email: "boss@example.com", password: "correct-horse-battery" }, { "x-forwarded-for": "boss-login" })).headers.get("set-cookie")!.split(";")[0], id: "", email: "boss@example.com" };
+  await sql`update users set role = 'admin' where email = 'boss@example.com'`;
+  await sql`update users set role = 'user' where id = ${admin.id}`;
+  for (const who of [null, investor, admin]) {
+    for (const path of ["/api/admin/analytics", "/api/admin/wallet"]) expect((await req(who, "GET", path)).status).toBe(404);
+    expect((await req(who, "POST", "/api/admin/wallet/withdraw", { amount: "1", password: "correct-horse-battery", request_id: crypto.randomUUID() })).status).toBe(404);
+    expect((await req(who, "GET", "/admin")).status).toBe(404); // the page does not exist for others
+  }
+  expect((await req(boss, "GET", "/admin")).status).toBe(404); // moved to the secret address
+
+  // visits: counted without cookies; the owner and bots are left out
+  const visit = (who: Client | null, ip: string, agent = "Mozilla/5.0") => req(who, "POST", "/api/visit", { path: "/pricing" }, { "x-forwarded-for": ip, "user-agent": agent });
+  await visit(null, "1.1.1.1"); await visit(null, "1.1.1.1"); await visit(null, "2.2.2.2"); await visit(boss, "3.3.3.3"); await visit(null, "4.4.4.4", "Googlebot");
+  const a = (await req(boss, "GET", "/api/admin/analytics")).data;
+  expect(a.daily.at(-1).visitors).toBe(2); expect(a.daily.at(-1).views).toBe(3); expect(a.monthly.length).toBe(12);
+
+  const take = (amount: string, password = "correct-horse-battery", request_id: string = crypto.randomUUID()) => req(boss, "POST", "/api/admin/wallet/withdraw", { amount, password, request_id });
+  expect((await take("50", "wrong-password")).status).toBe(403);
+  expect((await take("200.01")).status).toBe(400); // more than is available
+  expect((await take("-5")).status).toBe(400);
+  expect(payouts.length).toBe(0);
+  const id = crypto.randomUUID();
+  expect((await take("150.50", "correct-horse-battery", id)).status).toBe(200);
+  expect((await take("150.50", "correct-horse-battery", id)).status).toBe(409); // never sent twice
+  expect(payouts.length).toBe(1); expect(payouts[0]!.body).toContain("amount=15050"); expect(payouts[0]!.key).toBe("onm-" + id);
+  await req(boss, "POST", "/api/admin/wallet/record", { provider: "dpo", amount: "20" });
+  const w = (await req(boss, "GET", "/api/admin/wallet")).data;
+  expect(w.stripe.available_cents).toBe(20000);
+  expect(w.accounts.find((x: any) => x.id === "stripe").withdrawn_cents).toBe(15050);
+  expect(w.accounts.find((x: any) => x.id === "dpo").withdrawn_cents).toBe(2000);
+  const sent = w.history.find((h: any) => h.provider === "stripe");
+  expect((await req(boss, "POST", `/api/admin/wallet/remove/${sent.id}`, {})).status).toBe(404);
+  await sql`update users set role = 'admin' where id = ${admin.id}`;
+});
+
+test("account security: reset, suspension, cross-origin, content", async () => {
+  expect((await req(null, "POST", "/api/forgot", { email: "nobody@example.com" })).status).toBe(200);
+  await req(null, "POST", "/api/forgot", { email: investor.email });
+  const token = (await waitMail(investor.email, /Reset/)).text.match(/token=([\w-]+)/)![1];
+  expect((await req(null, "POST", "/api/reset", { token, password: "a-brand-new-password" })).status).toBe(200);
+  expect((await req(investor, "GET", "/api/me")).data.user).toBeNull();
+  expect((await req(null, "POST", "/api/login", { email: investor.email, password: "a-brand-new-password" })).status).toBe(200);
+  expect((await req(owner, "POST", "/api/logout", {}, { origin: "https://evil.example" })).status).toBe(403);
+  await req(admin, "POST", `/api/admin/users/${owner.id}`, { action: "suspend" });
+  expect((await me(owner))).toBeNull();
+  expect((await req(null, "GET", "/api/listings?kind=mine")).data.total).toBe(0);
+  await req(admin, "PUT", "/api/admin/content", { key: "announcement", value: "Hello" });
+  expect((await req(null, "GET", "/api/content")).data.announcement).toBe("Hello");
+  for (let i = 0; i < 10; i++) await req(null, "POST", "/api/login", { email: "x@example.com", password: "wrong" });
+  expect((await req(null, "POST", "/api/login", { email: "x@example.com", password: "wrong" })).status).toBe(429);
+});
+
+test("owner sign-up happens once, at the secret address, with the setup key", async () => {
+  await sql`delete from users where lower(email) = 'boss@example.com'`;
+  const open = (await req(null, "GET", "/hq-test-door")).data;
+  expect(open).toContain('name="owner-gate" content="setup"'); expect(open).toContain("noindex");
+  for (const path of ["/admin", "/hq-test-doors"]) expect((await req(null, "GET", path)).status).toBe(404);
+  for (const path of ["/", "/sitemap.xml", "/robots.txt", "/assets/main.js"]) expect(String((await req(null, "GET", path)).data)).not.toContain("hq-test-door");
+  const form = { path: "/hq-test-door", full_name: "The Owner", email: "boss@example.com", password: "a-long-owner-password", key: "setup-key-for-tests-only" };
+  const setup = (change: object, ip: string) => req(null, "POST", "/api/owner/setup", { ...form, ...change }, { "x-forwarded-for": ip });
+  expect((await setup({ path: "/admin" }, "9.0.0.1")).status).toBe(404);
+  expect((await setup({ key: "wrong-key-wrong-key" }, "9.0.0.2")).status).toBe(400);
+  expect((await setup({ email: "intruder@example.com" }, "9.0.0.3")).status).toBe(400);
+  expect((await setup({ password: "short" }, "9.0.0.4")).status).toBe(400);
+  const made = await setup({}, "9.0.0.5");
+  expect(made.status).toBe(201);
+  const boss = { cookie: made.headers.get("set-cookie")!.split(";")[0], id: "", email: "boss@example.com" };
+  expect((await req(boss, "GET", "/api/admin/stats")).status).toBe(200);
+  expect((await me(boss)).admin_path).toBe("hq-test-door");
+  expect((await me(investor))?.admin_path).toBeUndefined();
+  expect((await setup({}, "9.0.0.6")).status).toBe(404); // closed for good
+  expect((await req(null, "GET", "/hq-test-door")).data).toContain('content="signin"');
+  expect(JSON.stringify((await req(null, "GET", "/api/owners")).data)).not.toContain("The Owner");
+});

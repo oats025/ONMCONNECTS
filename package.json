@@ -1,0 +1,11 @@
+{
+  "name": "onmconnect", "private": true, "type": "module",
+  "scripts": {
+    "start": "bun server/index.ts",
+    "build": "bun build.ts",
+    "seed": "bun server/seed.ts",
+    "admin": "bun server/cli.ts make-admin",
+    "test": "bun test"
+  },
+  "dependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" }
+}
