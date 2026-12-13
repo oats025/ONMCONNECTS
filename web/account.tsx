@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, upload, useLoad, useSession, go, here, Link, Card, Form, Input, Note, Err, Empty, Loading, money, date, Badges, COUNTRIES } from "./ui";
+import { api, upload, useLoad, useSession, go, here, Link, Card, Form, Input, PhoneInput, Note, Err, Empty, Loading, money, date, Badges, COUNTRIES } from "./ui";
 import { Editor, Report } from "./market";
 import { Alerts, Invite } from "./growth";
 import { PRICE_USD, SELLER_TYPES, KINDS } from "../shared/config";
@@ -64,7 +64,7 @@ function Profile() {
     <Form className="form two" submit="Save profile" onSubmit={async (v) => { await api("/me", { ...v, listed: !!v.listed }, "PUT"); await refresh(); set("Profile saved."); }}>
       <Input f={{ key: "full_name", label: "Full name", type: "text", required: true }} value={u.full_name} />
       <Input f={{ key: "company", label: "Company name", type: "text" }} value={u.company} />
-      <Input f={{ key: "phone", label: "Phone", type: "text", required: true }} value={u.phone} />
+      <PhoneInput value={u.phone} />
       <Input f={{ key: "country", label: "Country", type: "select", options: COUNTRIES, required: true }} value={u.country} />
       <Input f={{ key: "website", label: "Website", type: "text" }} value={u.website} />
       <Input f={{ key: "bio", label: "About you or your company", type: "textarea" }} value={u.bio} />

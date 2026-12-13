@@ -95,3 +95,4 @@ footer{border-top:1px solid var(--line);margin-top:50px;padding:40px 0}footer .w
 .explore{display:grid;gap:10px}
 .faq{border-bottom:1px solid var(--line);padding:12px 0}.faq summary{cursor:pointer;font-weight:700}.faq p{margin:.6em 0 0;color:var(--muted)}
 .cta{background:radial-gradient(ellipse at 50% 0,#2b220a,#0d0c09 70%);border-block:1px solid #4a3d14;text-align:center;padding:48px 0;margin-top:20px}
+.phone{display:flex;gap:8px}.phone select{flex:0 0 46%;min-width:0}.phone input{flex:1;min-width:0}

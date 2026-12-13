@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode, type FormEvent } from "react";
 import { COUNTRIES, ACCOUNT_TYPES, type Field } from "../shared/config";
+import { DIAL_CODES, splitPhone } from "../shared/dialcodes";
 
 export { ACCOUNT_TYPES, COUNTRIES };
 export async function api<T = any>(path: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
@@ -108,4 +109,28 @@ export function Card({ l }: { l: any }) {
       <Badges x={l} />
     </div>
   </Link>;
+}
+
+/** Phone field with a country dialling-code picker; submits one value like "+27 821234567". */
+export function PhoneInput({ value }: { value?: string }) {
+  const init = splitPhone(value ?? "");
+  const [code, setCode] = useState(init.code); const [num, setNum] = useState(init.number); const [touched, setTouched] = useState(!!init.code);
+  const [box, setBox] = useState<HTMLLabelElement | null>(null);
+  // Picking a country in the same form pre-selects its dialling code until the person chooses one themselves.
+  useEffect(() => {
+    const sel = box?.closest("form")?.querySelector<HTMLSelectElement>("select[name=country]"); if (!sel) return;
+    const pick = () => { if (touched) return; const d = DIAL_CODES.find((x) => x.country === sel.value); if (d) setCode(d.code); };
+    sel.addEventListener("change", pick); return () => sel.removeEventListener("change", pick);
+  }, [box, touched]);
+  const full = code && num.replace(/\D/g, "") ? `+${code} ${num.replace(/\D/g, "").replace(/^0+/, "")}` : num;
+  return <label ref={setBox}><span>Phone number *</span>
+    <span className="phone">
+      <select aria-label="Country dialling code" value={code} onChange={(e) => { setCode(e.target.value); setTouched(true); }} required>
+        <option value="">Code</option>
+        {DIAL_CODES.map((d) => <option key={d.country} value={d.code}>{d.country} (+{d.code})</option>)}
+      </select>
+      <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder="Number" value={num} onChange={(e) => setNum(e.target.value)} required />
+    </span>
+    <input type="hidden" name="phone" value={full} />
+  </label>;
 }

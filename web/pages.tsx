@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, upload, useLoad, useSession, go, here, href, Link, Card, Form, Input, Note, Badges, Err, COUNTRIES, ACCOUNT_TYPES } from "./ui";
+import { api, upload, useLoad, useSession, go, here, href, Link, Card, Form, Input, PhoneInput, Note, Badges, Err, COUNTRIES, ACCOUNT_TYPES } from "./ui";
 import { PRICE_USD, TRIAL_DAYS } from "../shared/config";
 import { DEFAULTS } from "./copy";
 import { Explore, Faq, HowItWorks, WhoFor, Trust, GuideTeasers } from "./growth";
@@ -101,7 +101,7 @@ export function Register() {
       <Input f={{ key: "full_name", label: "Full name", type: "text", required: true }} />
       <Input f={{ key: "company", label: "Company name (required for suppliers and mining companies)", type: "text" }} />
       <label><span>Email address *</span><input name="email" type="email" autoComplete="email" required /></label>
-      <label><span>Phone number *</span><input name="phone" type="tel" autoComplete="tel" required /></label>
+      <PhoneInput />
       <Input f={{ key: "country", label: "Country", type: "select", options: COUNTRIES, required: true }} />
       <label><span>Password (10+ characters) *</span><input name="password" type="password" minLength={10} autoComplete="new-password" required /></label>
       <label><span>Company website (optional)</span><input name="website" type="url" placeholder="https://" /></label>
