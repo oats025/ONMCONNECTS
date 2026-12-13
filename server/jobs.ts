@@ -1,5 +1,6 @@
 import { sql, sendEmail, flushEmails, APP_URL } from "./lib";
 import { providers } from "./billing";
+import { runAlerts } from "./growth";
 
 /** Send each reminder once. `key` includes the date it refers to, so a new period reminds again. */
 async function remind(rows: any[], kind: string, subject: string, body: (u: any) => string) {
@@ -29,6 +30,7 @@ export async function runJobs() {
     const g = providers[p.provider];
     if (g?.poll && g.enabled()) await g.poll(p.provider_ref).catch((e) => console.error(p.provider, e.message));
   }
+  await runAlerts().catch((e) => console.error("alerts", e.message));
   await sql`delete from sessions where expires_at < now()`;
   await sql`delete from tokens where expires_at < now()`;
   await flushEmails();

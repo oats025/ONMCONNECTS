@@ -6,9 +6,11 @@ import { Home, Prose, ContactPage, Login, Register, Verify, Forgot, Reset, Membe
 import { Dashboard, Messages } from "./account";
 import { Admin } from "./admin";
 import { OwnerGate } from "./owner";
+import { GuidesIndex, GuidePage, Unsubscribe } from "./growth";
+import { landing } from "../shared/config";
 import "./styles.css";
 
-const NAV: [string, string][] = [["/minerals", "Minerals"], ["/mines", "Mines for Sale"], ["/investments", "Investments"], ["/owners", "Mine Owners"], ["/pricing", "Pricing"]];
+const NAV: [string, string][] = [["/minerals", "Minerals"], ["/mines", "Mines for Sale"], ["/investments", "Investments"], ["/owners", "Mine Owners"], ["/guides", "Guides"], ["/pricing", "Pricing"]];
 
 // Present only when the server delivered the secret admin address.
 const gate = document.querySelector('meta[name="owner-gate"]');
@@ -46,8 +48,10 @@ function App() {
     return el;
   };
   const missing = <div className="wrap section"><h1>Page not found</h1><Link to="/">Go home</Link></div>;
+  const place = landing(path);
   const page = path === "/" ? <Home /> : path === "/about" ? <Prose name="about" title="About ONMCONNECT" />
     : path === "/minerals" ? <Browse key="mineral" kind="mineral" /> : path === "/mines" ? <Browse key="mine" kind="mine" /> : path === "/investments" ? <Browse key="opportunity" kind="opportunity" />
+    : place ? <Browse key={path} kind={place.kind} place={place} /> : path === "/guides" ? <GuidesIndex /> : a === "guides" ? <GuidePage key={b} id={b} /> : path === "/unsubscribe" ? <Unsubscribe />
     : a === "listing" ? <Listing key={b} id={b} /> : path === "/owners" ? <Owners /> : a === "owners" ? <Owner key={b} id={b} />
     : path === "/pricing" ? <><header className="page-head"><div className="wrap"><h1>Membership and Pricing</h1><p>One plan. Every feature.</p></div></header><Membership /></>
     : path === "/login" ? <Login /> : path === "/register" ? <Register /> : path === "/verify" ? <Verify /> : path === "/forgot" ? <Forgot /> : path === "/reset" ? <Reset />

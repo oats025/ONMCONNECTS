@@ -73,7 +73,7 @@ route("POST", "/api/admin/listings/:id", async (c) => {
   if (!l) fail(404, "Not found");
   const reason = text(b.reason, "Reason", { required: ["reject", "remove"].includes(b.action), max: 1000 });
   const updates: Record<string, any> = {
-    approve: { status: "approved", reject_reason: null }, reject: { status: "rejected", reject_reason: reason }, remove: { status: "removed", reject_reason: reason },
+    approve: { status: "approved", reject_reason: null, approved_at: l.approved_at ?? new Date() }, reject: { status: "rejected", reject_reason: reason }, remove: { status: "removed", reject_reason: reason },
     verify_licence: { licence_verified: true }, unverify_licence: { licence_verified: false }, feature: { featured: true }, unfeature: { featured: false },
   };
   if (!updates[b.action]) fail(400, "Unknown action");

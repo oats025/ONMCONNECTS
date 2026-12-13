@@ -13,6 +13,12 @@ const cardColumns = () => sql`l.id, l.kind, l.title, l.category, l.country, l.lo
   o.id as owner_id, coalesce(o.company, o.full_name) as seller, o.owner_verified, o.company_verified,
   (select f.id from files f where f.listing_id = l.id and f.purpose = 'photo' and f.review <> 'rejected' order by f.created_at limit 1) as photo`;
 
+/** Visible listings and mineral/country counts that the search-friendly pages and the home page link to. */
+export async function exploreCounts() {
+  const minerals = await sql`select l.category as name, count(*)::int as n from listings l join users o on o.id = l.owner_id where l.kind = 'mineral' and ${visible()} group by 1 order by 2 desc`;
+  const mines = await sql`select l.country as name, count(*)::int as n from listings l join users o on o.id = l.owner_id where l.kind = 'mine' and ${visible()} group by 1 order by 2 desc`;
+  return { minerals, mines };
+}
 export async function search(q: URLSearchParams) {
   const kind = q.get("kind") as Kind;
   if (!(kind in KINDS)) fail(400, "Unknown listing type");
@@ -22,6 +28,8 @@ export async function search(q: URLSearchParams) {
   const add = (cond: any) => (where = sql`${where} and ${cond}`);
   const s = q.get("q")?.slice(0, 100);
   if (s) add(sql`(l.title ilike ${like(s)} or l.description ilike ${like(s)} or l.location ilike ${like(s)} or l.category ilike ${like(s)})`);
+  const since = Date.parse(q.get("since") ?? "");
+  if (!Number.isNaN(since)) add(sql`coalesce(l.approved_at, l.created_at) > ${new Date(since)}`);
   if (q.get("category")) add(sql`l.category = ${q.get("category")}`);
   if (q.get("country")) add(sql`l.country = ${q.get("country")}`);
   if (q.get("op_status")) add(sql`l.op_status = ${q.get("op_status")}`);
@@ -41,6 +49,7 @@ export async function search(q: URLSearchParams) {
   return { items, total: t.n, page, pages: Math.max(1, Math.ceil(t.n / 12)) };
 }
 route("GET", "/api/listings", (c) => search(c.url.searchParams));
+route("GET", "/api/explore", () => exploreCounts());
 
 route("GET", "/api/home", async () => {
   const top = (kind: Kind) => sql`select ${cardColumns()} from listings l join users o on o.id = l.owner_id

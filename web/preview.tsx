@@ -59,6 +59,10 @@ function answer(method: string, path: string, q: URLSearchParams, body: any): an
   if (path === "/me/saved") return listings.filter((l) => saved.has(l.id));
   if (path === "/me/documents") return [];
   if (path === "/visit") return { ok: true };
+  if (path === "/explore") return { minerals: [{ name: "Copper", n: 4 }, { name: "Chrome", n: 2 }, { name: "Lithium", n: 1 }], mines: [{ name: "Zambia", n: 2 }, { name: "Namibia", n: 1 }] };
+  if (path === "/referrals") return { code: "SAMPLE42", link: "https://example.com/register?ref=SAMPLE42", invited: 3, rewarded: 1, days_earned: 30, reward_days: 30, max: 12 };
+  if (path === "/searches") return { alerts_off: false, items: [{ id: "s1", label: "Minerals: Copper, Zambia", created_at: soon(-3) }] };
+  if (path === "/searches" || path.startsWith("/alerts")) return { ok: true };
   // Sample figures, only reachable in the owner's separate admin preview.
   if (path.startsWith("/admin") && role !== "admin") throw new Error("Not found");
   if (path === "/admin/stats") return { mrr: 800, revenue_month: 1600, revenue_total: 7200, users: 122, paying: 31, trials: 18, expired: 73, unverified: 6, suspended: 1, pending_listings: 3, documents: 4, reports: 1, contact: 2, conversations: 96, listings: [{ kind: "mine", status: "approved", n: 14 }, { kind: "mineral", status: "approved", n: 52 }, { kind: "opportunity", status: "approved", n: 9 }, { kind: "mine", status: "pending", n: 3 }] };

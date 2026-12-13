@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, upload, useLoad, useSession, go, here, href, Link, Card, Form, Input, Note, Badges, Err, COUNTRIES, ACCOUNT_TYPES } from "./ui";
 import { PRICE_USD, TRIAL_DAYS } from "../shared/config";
 import { DEFAULTS } from "./copy";
+import { Explore, Faq, HowItWorks, WhoFor, Trust, GuideTeasers } from "./growth";
 
 export function Membership() {
   const { me } = useSession();
@@ -35,15 +36,22 @@ export function Home() {
           <Link className="btn" to="/investments">Find Investment Opportunities</Link><Link className="btn line" to="/register">Join ONMCONNECT</Link></div>
       </div>
     </section>
+    <HowItWorks />
     <Row title="Featured mineral listings" items={data?.mineral} to="/minerals" empty="No mineral listings yet." />
     <Row title="Recently listed mines" items={data?.mine} to="/mines" empty="No mines listed yet." />
-    <Membership />
+    <Explore />
     <Row title="Investment opportunities" items={data?.opportunity} to="/investments" empty="No opportunities published yet." />
+    <WhoFor />
+    <Trust />
+    <Membership />
     <section className="wrap section"><h2>Verified mining companies</h2>
       {data?.companies.length ? <div className="companies">{data.companies.map((x: any) => <Link key={x.id} to={`/owners/${x.id}`}>
         {x.logo_file ? <img className="logo" src={`/api/files/${x.logo_file}`} alt="" /> : <span className="logo">{x.name[0]}</span>}<b>{x.name}</b><small>{x.country}</small></Link>)}</div>
         : <div className="empty">Companies appear here once ONMCONNECT has checked their business documents.</div>}
     </section>
+    <GuideTeasers />
+    <Faq />
+    <section className="cta"><div className="wrap"><h2>Start your 7-day free trial</h2><p>No card needed. Publish a listing or find your next deal today.</p><Link className="btn gold" to="/register">Join ONMCONNECT free</Link></div></section>
   </>;
 }
 
@@ -78,17 +86,18 @@ export function Login() {
 
 export function Register() {
   const { refresh } = useSession();
-  return <div className="wrap section auth wide"><h1>Join ONMCONNECT</h1><p className="muted">{TRIAL_DAYS} days free, then US${PRICE_USD} per month. No payment details needed today.</p>
+  const q = new URLSearchParams(here().search), invited = q.get("ref") ?? "";
+  return <div className="wrap section auth wide"><h1>Join ONMCONNECT</h1>{invited && <Note>You were invited by a member. Welcome.</Note>}<p className="muted">{TRIAL_DAYS} days free, then US${PRICE_USD} per month. No payment details needed today.</p>
     <Form className="form two" submit="Create account" onSubmit={async (v, form) => {
       const el = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
       const { logo, photo, documents, ...fields } = v;
-      await api("/register", { ...fields, accept_terms: !!v.accept_terms });
+      await api("/register", { ...fields, accept_terms: !!v.accept_terms, ref: invited });
       // Files go up after the account exists; a failed upload can be retried from the dashboard.
       const files: [FileList | null, string][] = [[el("logo").files, "logo"], [el("photo").files, "avatar"], [el("documents").files, "verification"]];
       for (const [list, purpose] of files) for (const f of Array.from(list ?? [])) await upload(f, purpose).catch((e) => alert(e.message));
       await refresh(); go("/dashboard");
     }}>
-      <label><span>Account type *</span><select name="account_type" required><option value="">Choose…</option>{Object.entries(ACCOUNT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label><span>Account type *</span><select name="account_type" required defaultValue={q.get("type") ?? ""}><option value="">Choose…</option>{Object.entries(ACCOUNT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <Input f={{ key: "full_name", label: "Full name", type: "text", required: true }} />
       <Input f={{ key: "company", label: "Company name (required for suppliers and mining companies)", type: "text" }} />
       <label><span>Email address *</span><input name="email" type="email" autoComplete="email" required /></label>

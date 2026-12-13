@@ -97,3 +97,28 @@ export const DOC_PURPOSES: Record<string, { label: string; access: "public" | "m
   environmental: { label: "Environmental compliance document", access: "members", kinds: ["mine","opportunity"] },
   licence: { label: "Mining licence (seen only by ONMCONNECT reviewers)", access: "admin", kinds: ["mine","mineral","opportunity"] },
 };
+
+// ---- Search-friendly pages: /minerals/copper/zambia, /mines-for-sale/zambia, /investments/zambia
+export const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const LANDING_MINERALS = MINERALS.filter((m) => m !== "Other minerals");
+export const LANDING_COUNTRIES = COUNTRIES.filter((c) => c !== "Other");
+const named = (list: string[], s?: string) => (s ? list.find((x) => slug(x) === s) : undefined);
+export type Landing = { kind: Kind; category?: string; country?: string; title: string; h1: string; intro: string };
+/** The page a path stands for, or null. Only real minerals and countries from our lists exist. */
+export function landing(path: string): Landing | null {
+  const [, root, a, b, extra] = path.split("/");
+  if (extra !== undefined) return null;
+  if (root === "minerals" && a) {
+    const category = named(LANDING_MINERALS, a), country = b ? named(LANDING_COUNTRIES, b) : undefined;
+    if (!category || (b && !country)) return null;
+    return { kind: "mineral", category, country, title: country ? `${category} for sale in ${country}` : `${category} for sale`,
+      h1: country ? `${category} for sale in ${country}` : `${category} for sale`,
+      intro: `${category} offered by mine owners and suppliers${country ? ` in ${country}` : ""}. Ask for assay certificates and check licences before you buy.` };
+  }
+  if (b) return null;
+  const country = named(LANDING_COUNTRIES, a);
+  if (!country) return null;
+  if (root === "mines-for-sale") return { kind: "mine", country, title: `Mines for sale in ${country}`, h1: `Mines for sale in ${country}`, intro: `Mining operations in ${country} that are open to acquisition or investment.` };
+  if (root === "investments") return { kind: "opportunity", country, title: `Mining investment opportunities in ${country}`, h1: `Mining investment opportunities in ${country}`, intro: `Joint ventures, equity partnerships and projects in ${country} that are looking for capital.` };
+  return null;
+}

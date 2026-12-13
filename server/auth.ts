@@ -1,4 +1,5 @@
 import { route, sql, fail, text, json, token, sha, limit, sendEmail, membership, requireUser, APP_URL, PROD, OWNER_EMAIL, ADMIN_PATH, applyOwner, type User } from "./lib";
+import { rememberInviter } from "./growth";
 import { ACCOUNT_TYPES, COUNTRIES, TRIAL_DAYS } from "../shared/config";
 
 const COOKIE = "onm_session";
@@ -59,6 +60,7 @@ route("POST", "/api/register", async (c) => {
   if ((await sql`select 1 from users where lower(email) = ${email}`).length) fail(409, "An account with this email already exists");
   const [u] = await sql`insert into users ${sql({ ...p, email, password_hash: hash, account_type: b.account_type })} returning *`;
   await sendVerification(u);
+  await rememberInviter(u.id, b.ref);
   return json({ user: publicSelf(u) }, 201, { "set-cookie": await startSession(u.id) });
 });
 

@@ -48,8 +48,8 @@ async function req(c: Client | null, method: string, path: string, body?: any, h
   return { status: r.status, data, headers: r.headers };
 }
 const waitMail = async (to: string, subject: RegExp) => { for (let i = 0; i < 100; i++) { const m = mail.findLast((x) => x.to === to && subject.test(x.subject)); if (m) return m; await Bun.sleep(30); } throw new Error("no email " + subject + " to " + to); };
-async function join(email: string, account_type: string, verify = true): Promise<Client> {
-  const r = await req(null, "POST", "/api/register", { email, account_type, full_name: email.split("@")[0], company: email.split("@")[0] + " Ltd", phone: "+000" + Math.random().toString().slice(2, 9), country: "Namibia", password: "correct-horse-battery", accept_terms: true, role: "admin" }, { "x-forwarded-for": email });
+async function join(email: string, account_type: string, verify = true, extra: object = {}): Promise<Client> {
+  const r = await req(null, "POST", "/api/register", { email, account_type, full_name: email.split("@")[0], company: email.split("@")[0] + " Ltd", phone: "+000" + Math.random().toString().slice(2, 9), country: "Namibia", password: "correct-horse-battery", accept_terms: true, role: "admin", ...extra }, { "x-forwarded-for": email });
   expect(r.status).toBe(201);
   const c = { cookie: r.headers.get("set-cookie")!.split(";")[0], id: r.data.user.id, email };
   if (verify) { const token = (await waitMail(email, /Verify/)).text.match(/token=([\w-]+)/)![1]; expect((await req(null, "POST", "/api/verify", { token })).status).toBe(200); }
@@ -308,4 +308,85 @@ test("PayPal subscriptions are credited only after PayPal's signed notice", asyn
   expect((await me(pp)).membership.state).toBe("active");
   await req(null, "POST", "/api/webhooks/paypal", { event_type: "PAYMENT.SALE.COMPLETED", resource: { id: "SALE1", billing_agreement_id: "I-PP", amount: { total: "50.00", currency: "USD" } } });
   expect((await sql`select count(*)::int as n from payments where provider = 'paypal'`)[0].n).toBe(1); // never twice
+});
+
+test("search-friendly pages, guides and the sitemap only list what exists", async () => {
+  await sql`update users set trial_ends_at = now() + interval '5 days', suspended = false, email_verified = true, paid_until = null where id = ${owner.id}`;
+  await sql`update listings set status = 'approved', approved_at = now() - interval '10 days' where id in (${mineId}, ${chromeId})`;
+  const get = async (p: string) => { const r = await req(null, "GET", p); return { status: r.status, html: String(r.data) }; };
+  const full = await get("/minerals/chrome/south-africa");
+  expect(full.status).toBe(200); expect(full.html).toContain("Chrome concentrate"); expect(full.html).not.toContain("noindex");
+  expect((await get("/mines-for-sale/namibia")).html).toContain("Northern Test Mine");
+  const empty = await get("/minerals/chrome/zambia");
+  expect(empty.status).toBe(200); expect(empty.html).toContain("noindex"); // nothing to show yet, so search engines are told to skip it
+  for (const p of ["/minerals/unobtanium", "/minerals/chrome/narnia", "/mines-for-sale/other", "/investments/zambia/extra", "/guides/nope"]) expect((await get(p)).status).toBe(404);
+  expect((await get("/guides/how-to-check-a-mining-licence")).html).toContain("Article");
+  expect((await get("/guides")).status).toBe(200);
+  expect((await get("/")).html).toContain("FAQPage");
+  const map = (await get("/sitemap.xml")).html;
+  expect(map).toContain("/minerals/chrome/south-africa"); expect(map).toContain("/guides/how-to-avoid-mineral-trading-scams"); expect(map).toContain("/mines-for-sale/namibia");
+  expect(map).not.toContain("/minerals/chrome/zambia"); expect(map).not.toContain("/login");
+  const ex = (await req(null, "GET", "/api/explore")).data;
+  expect(ex.minerals.find((m: any) => m.name === "Chrome").n).toBeGreaterThan(0);
+});
+
+test("referrals reward the inviter once, after the first full payment", async () => {
+  const inviter = await join("inviter@example.com", "investor");
+  const link = (await req(inviter, "GET", "/api/referrals")).data;
+  expect(link.link).toContain("/register?ref=" + link.code);
+  expect((await req(inviter, "GET", "/api/referrals")).data.code).toBe(link.code); // stable
+  const bogus = await join("bogus-ref@example.com", "investor", true, { ref: "NOSUCHCODE" }); // an unknown code is simply ignored
+  expect((await sql`select 1 from referrals where referred = ${bogus.id}`).length).toBe(0);
+  const friend = await join("friend@example.com", "investor", true, { ref: link.code.toLowerCase() });
+  expect((await req(inviter, "GET", "/api/referrals")).data.invited).toBe(1);
+  const until = async () => new Date((await sql`select paid_until from users where id = ${inviter.id}`)[0].paid_until ?? 0).getTime();
+  const before = await until();
+  const core = await import("../server/billing-core");
+  await core.settle(friend.id, "stripe", "ref-1", 100); // too small to count as a payment
+  expect(await until()).toBe(before);
+  await core.settle(friend.id, "stripe", "ref-2", 5000);
+  const first = await until();
+  expect(first - Date.now()).toBeGreaterThan(29 * 864e5);
+  await core.settle(friend.id, "stripe", "ref-3", 5000); // a second payment from the same friend earns nothing more
+  expect(await until()).toBe(first);
+  const after = (await req(inviter, "GET", "/api/referrals")).data;
+  expect(after.rewarded).toBe(1); expect(after.days_earned).toBe(30);
+  expect((await waitMail("inviter@example.com", /free membership days/)).text).toContain("30 free days");
+  expect((await req(null, "GET", "/api/referrals")).status).toBe(401);
+});
+
+test("saved searches email new matches once a day, and one tap stops them", async () => {
+  const saver = await join("saver@example.com", "mineral_buyer"), seller = await join("alertseller@example.com", "mine_owner");
+  const post = (params: object, kind = "mineral") => req(saver, "POST", "/api/searches", { kind, params });
+  expect((await post({})).status).toBe(400); // an empty search would match everything
+  expect((await post({ category: "Chrome", evil: "x" })).status).toBe(200);
+  expect((await post({ category: "Chrome" })).status).toBe(200); // saving the same search twice keeps one
+  expect((await req(saver, "GET", "/api/searches")).data.items.length).toBe(1);
+  expect((await req(null, "GET", "/api/searches")).status).toBe(401);
+  const jobs = await import("../server/jobs"), growth = await import("../server/growth");
+  const mails = () => mail.filter((m) => m.to === "saver@example.com" && /match your alerts/.test(m.subject)).length;
+  await growth.runAlerts(); expect(mails()).toBe(0); // just saved, not due yet
+  const made = await req(seller, "POST", "/api/listings", { ...mineral, title: "Fresh chrome lot" }); expect(made.status).toBe(201); const fresh = made.data.id;
+  await sql`update saved_searches set last_checked = now() - interval '2 days'`;
+  await growth.runAlerts(); expect(mails()).toBe(0); // not approved yet, so nothing to tell
+  await req(null, "POST", "/api/admin/listings/" + fresh, { action: "approve" }); // only admins may; this must not work
+  await sql`update listings set status = 'approved', approved_at = now() where id = ${fresh}`;
+  await sql`update saved_searches set last_checked = now() - interval '2 days'`;
+  await growth.runAlerts(); await waitMail("saver@example.com", /match your alerts/);
+  expect(mails()).toBe(1);
+  const note = mail.findLast((m) => m.to === "saver@example.com" && /match your alerts/.test(m.subject))!;
+  expect(note.text).toContain("Fresh chrome lot"); expect(note.text).toContain("/listing/" + fresh); expect(note.text).not.toContain("Chrome concentrate");
+  await growth.runAlerts(); await Bun.sleep(300); expect(mails()).toBe(1); // never twice for the same listing
+  const token = note.text.match(/unsubscribe\?token=([0-9a-f]{32})/)![1];
+  expect((await req(null, "POST", "/api/alerts/unsubscribe", { token: "0".repeat(32) })).status).toBe(400);
+  expect((await req(null, "POST", "/api/alerts/unsubscribe", { token })).status).toBe(200);
+  const later = (await req(seller, "POST", "/api/listings", { ...mineral, title: "Later chrome lot" })).data.id;
+  await sql`update listings set status = 'approved', approved_at = now() where id = ${later}`;
+  await sql`update saved_searches set last_checked = now() - interval '2 days'`;
+  await growth.runAlerts(); await Bun.sleep(300); expect(mails()).toBe(1); // stopped
+  await req(saver, "POST", "/api/alerts/toggle", { on: true });
+  const other2 = (await req(saver, "GET", "/api/searches")).data;
+  expect(other2.alerts_off).toBe(false);
+  await req(saver, "POST", `/api/searches/remove/${other2.items[0].id}`, {});
+  expect((await req(saver, "GET", "/api/searches")).data.items.length).toBe(0);
 });

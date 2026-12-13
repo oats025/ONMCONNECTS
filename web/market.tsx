@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, upload, useLoad, useSession, go, here, href, Link, Card, Gem, Badges, Form, Input, Err, Note, Loading, Empty, money, date, COUNTRIES, ACCOUNT_TYPES } from "./ui";
+import { SaveSearch, Explore } from "./growth";
+import { type Landing } from "../shared/config";
 import { FIELDS, KINDS, MINERALS, OP_STATUS, OPPORTUNITY_TYPES, DOC_PURPOSES, type Kind } from "../shared/config";
 
 const INTRO: Record<Kind, string> = {
@@ -11,17 +13,19 @@ const INTRO: Record<Kind, string> = {
 const Select = ({ name, label, options, value }: { name: string; label: string; options: string[]; value: string }) =>
   <label><span>{label}</span><select name={name} defaultValue={value}><option value="">All</option>{options.map((o) => <option key={o}>{o}</option>)}</select></label>;
 
-export function Browse({ kind }: { kind: Kind }) {
-  const [query, setQuery] = useState(() => new URLSearchParams(here().search));
-  useEffect(() => setQuery(new URLSearchParams(here().search)), [kind]);
+export function Browse({ kind, place }: { kind: Kind; place?: Landing }) {
+  // A search-friendly page starts with its mineral and country already chosen.
+  const start = () => { const p = new URLSearchParams(here().search); if (place?.category && !p.has("category")) p.set("category", place.category); if (place?.country && !p.has("country")) p.set("country", place.country); return p; };
+  const [query, setQuery] = useState(start);
+  useEffect(() => setQuery(start()), [kind, place?.title]);
   const q = (k: string) => query.get(k) ?? "";
   const params = new URLSearchParams(query); params.set("kind", kind);
   const { data, error } = useLoad("/listings?" + params);
   const apply = (next: URLSearchParams) => { history.replaceState(null, "", href(here().pathname + "?" + next)); setQuery(next); };
   return <>
-    <header className="page-head"><div className="wrap"><p className="eyebrow">ONMCONNECT</p><h1>{KINDS[kind].plural}</h1><p>{INTRO[kind]}</p></div></header>
+    <header className="page-head"><div className="wrap"><p className="eyebrow">ONMCONNECT</p><h1>{place?.h1 ?? KINDS[kind].plural}</h1><p>{place?.intro ?? INTRO[kind]}</p></div></header>
     <div className="wrap section browse">
-      <form key={kind} className="filters" onSubmit={(e) => {
+      <form key={kind + (place?.title ?? "")} className="filters" onSubmit={(e) => {
         e.preventDefault();
         apply(new URLSearchParams([...new FormData(e.currentTarget).entries()].filter(([, v]) => v) as [string, string][]));
       }}>
@@ -45,7 +49,7 @@ export function Browse({ kind }: { kind: Kind }) {
       </form>
       <div>
         <Err>{error}</Err>
-        {data && <><p className="muted">{data.total} result{data.total === 1 ? "" : "s"}</p>
+        {data && <><p className="muted">{data.total} result{data.total === 1 ? "" : "s"}</p><SaveSearch kind={kind} query={query} />
           {data.items.length ? <div className="grid">{data.items.map((l: any) => <Card key={l.id} l={l} />)}</div>
             : <Empty>Nothing matches yet. <Link to="/register">List your own</Link> or widen your filters.</Empty>}
           {data.pages > 1 && <div className="pager">{Array.from({ length: data.pages }, (_, i) => <button key={i} className={"btn" + (data.page === i + 1 ? " gold" : "")}
@@ -53,6 +57,7 @@ export function Browse({ kind }: { kind: Kind }) {
         </>}
       </div>
     </div>
+    {place && <Explore />}
   </>;
 }
 

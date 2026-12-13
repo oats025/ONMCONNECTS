@@ -40,6 +40,12 @@ cancellation with every gateway you switch on, and check an email arrives.
   Set Stripe payouts to Manual if you want to choose when. DPO Pay and crypto are withdrawn on their own sites;
   you can note those here. A restricted Stripe key needs read access to Balance and write access to Payouts.
 
+## Growth features
+- **Invite & earn**: every member has an invite link. When a friend makes their first full payment, the inviter gets 30 free days (max 12 rewards, once per friend).
+- **Search-friendly pages**: /minerals/:mineral, /minerals/:mineral/:country, /mines-for-sale/:country, /investments/:country. Server-rendered with JSON-LD; pages with no listings are noindex and left out of the sitemap.
+- **Saved-search alerts**: members save a search from any browse page; a daily job emails new matches (needs RESEND_API_KEY). One-tap unsubscribe.
+- **Guides and FAQ**: /guides and the home-page FAQ (FAQPage markup). Edit text in shared/guides.ts.
+
 ## Before launch
 - [ ] Lawyer review of Terms and Privacy (Admin → Content). They are drafts.
 - [ ] Confirm which licences apply to a marketplace advertising gold, diamonds and mines in your country.

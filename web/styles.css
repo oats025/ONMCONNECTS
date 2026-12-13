@@ -87,3 +87,11 @@ footer{border-top:1px solid var(--line);margin-top:50px;padding:40px 0}footer .w
 .axis{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin:4px 0 8px}
 .chart summary{cursor:pointer;font-size:.75rem;color:var(--muted)}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:.8rem;margin-bottom:9px}.bar>span{overflow-wrap:anywhere}.bar div{grid-column:1/-1;height:8px}.bar i{display:block;height:100%;min-width:2px;background:var(--gold);border-radius:0 4px 4px 0}
+
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.steps li{background:var(--panel);border:1px solid var(--line);padding:20px}.steps span{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#000;font-weight:800}
+.who .tile{display:block}.who .tile h3{margin-top:0}.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips a{border:1px solid var(--line);padding:6px 12px;border-radius:20px;color:#fff}.chips a:hover{border-color:var(--gold);text-decoration:none}.chips small{color:var(--muted)}
+.explore{display:grid;gap:10px}
+.faq{border-bottom:1px solid var(--line);padding:12px 0}.faq summary{cursor:pointer;font-weight:700}.faq p{margin:.6em 0 0;color:var(--muted)}
+.cta{background:radial-gradient(ellipse at 50% 0,#2b220a,#0d0c09 70%);border-block:1px solid #4a3d14;text-align:center;padding:48px 0;margin-top:20px}

@@ -66,6 +66,9 @@ Public listings are visible to everyone. Contact details and member documents ar
 ## Sharing
 With payment, email and hosting providers, and with authorities where the law requires. We do not sell your data.
 
+## Alerts and invitations
+If you save a search we email you new matches, at most once a day; every email has a one-tap unsubscribe link. If someone signs up with your invite link we record that link so you can receive your reward. We never email your invite link to others.
+
 ## Your choices
 You can edit your profile, hide it from the directory, delete listings, and ask us to export or delete your account.
 

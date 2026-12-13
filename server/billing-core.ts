@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql, fail, env, APP_URL, sendEmail, notify, type User } from "./lib";
+import { rewardInviter } from "./growth";
 import { PRICE_USD } from "../shared/config";
 
 export const CENTS = PRICE_USD * 100;
@@ -32,6 +33,7 @@ export async function settle(userId: string, provider: string, ref: string, amou
   if (!done) return false;
   await sendEmail(done.email, "ONMCONNECT payment received", `Thank you. We received US$${(amountCents / 100).toFixed(2)}.\nYour membership runs until ${new Date(done.until).toDateString()}.`);
   await notify(userId, "Payment received. Your membership is active.", "/dashboard?tab=membership");
+  await rewardInviter(userId).catch((e) => console.error("referral", e.message));
   return true;
 }
 export type Provider = {

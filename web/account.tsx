@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, upload, useLoad, useSession, go, here, Link, Card, Form, Input, Note, Err, Empty, Loading, money, date, Badges, COUNTRIES } from "./ui";
 import { Editor, Report } from "./market";
+import { Alerts, Invite } from "./growth";
 import { PRICE_USD, SELLER_TYPES, KINDS } from "../shared/config";
 
 function MembershipBanner() {
@@ -112,13 +113,13 @@ export function Dashboard({ query }: { query: URLSearchParams }) {
   const seller = SELLER_TYPES.includes(u.account_type) || u.role === "admin";
   const tab = query.get("tab") || "overview";
   const tabs: [string, string][] = [["overview", "Overview"], ...(seller ? [["listings", "My listings"], ["new", "New listing"]] as [string, string][] : []),
-    ["saved", "Saved"], ["inquiries", "Inquiries"], ["membership", "Membership"], ["profile", "Profile & verification"]];
+    ["saved", "Saved"], ["alerts", "Alerts"], ["invite", "Invite & earn"], ["inquiries", "Inquiries"], ["membership", "Membership"], ["profile", "Profile & verification"]];
   return <div className="wrap section">
     <p className="eyebrow">Dashboard</p><h1>Welcome, {u.full_name.split(" ")[0]}</h1>
     <MembershipBanner />
     <nav className="tabs">{tabs.map(([k, v]) => <Link key={k} to={`/dashboard?tab=${k}`} className={tab === k ? "on" : ""}>{v}</Link>)}<Link to="/messages">Messages{me.unread ? ` (${me.unread})` : ""}</Link></nav>
     {tab === "listings" ? <MyListings /> : tab === "new" ? <Editor key="new" /> : tab === "edit" ? <Editor key={query.get("id")!} id={query.get("id")!} />
-      : tab === "saved" ? <Saved /> : tab === "inquiries" ? <Inquiries /> : tab === "membership" ? <Billing /> : tab === "profile" ? <Profile /> : <>
+      : tab === "saved" ? <Saved /> : tab === "alerts" ? <Alerts /> : tab === "invite" ? <Invite /> : tab === "inquiries" ? <Inquiries /> : tab === "membership" ? <Billing /> : tab === "profile" ? <Profile /> : <>
       <div className="grid tiles">
         {seller && <Link className="tile" to="/dashboard?tab=new"><h3>Publish</h3><p>Minerals, a mine for sale or an investment opportunity.</p></Link>}
         <Link className="tile" to="/minerals"><h3>Browse minerals</h3><p>Find supply by mineral, country and grade.</p></Link>
