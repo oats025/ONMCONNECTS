@@ -1,3 +1,4 @@
+import { DIAL_CODES } from "./dialcodes";
 export const PRICE_USD = 50;
 export const TRIAL_DAYS = 7;
 
@@ -13,14 +14,7 @@ export const SELLER_TYPES = ["mine_owner", "mineral_supplier", "mining_company"]
 export const MINERALS = ["Gold","Diamonds","Copper","Platinum","Lithium","Nickel","Cobalt","Chrome",
   "Manganese","Iron Ore","Coal","Tantalum","Rare Earth Minerals","Other minerals"];
 
-export const COUNTRIES = ["South Africa","Namibia","Zimbabwe","Zambia","Mozambique","Angola","DR Congo",
-  "Tanzania","Kenya","Uganda","Rwanda","Burundi","Malawi","Lesotho","Eswatini","Madagascar","Ghana","Nigeria","Mali",
-  "Burkina Faso","Guinea","Sierra Leone","Liberia","Côte d'Ivoire","Senegal","Niger","Cameroon","Gabon",
-  "Republic of the Congo","Central African Republic","Chad","Sudan","South Sudan","Ethiopia","Eritrea","Egypt",
-  "Morocco","Algeria","Tunisia","Libya","Mauritania","Mauritius","Australia","Brazil","Canada","Chile","China",
-  "Colombia","France","Germany","India","Indonesia","Italy","Japan","Kazakhstan","Mexico","Mongolia","Netherlands",
-  "Papua New Guinea","Peru","Philippines","Russia","Saudi Arabia","Singapore","South Korea","Spain","Switzerland",
-  "Türkiye","United Arab Emirates","United Kingdom","United States","Other"];
+export const COUNTRIES = [...DIAL_CODES.map((d) => d.country).filter((v, i, a) => a.indexOf(v) === i), "Other"];
 
 export const OP_STATUS = ["Producing","Care and maintenance","Under development","Exploration","Suspended","Closed"];
 
