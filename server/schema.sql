@@ -166,3 +166,22 @@ alter table users add constraint users_account_type_check check (account_type in
 alter table listings drop constraint if exists listings_kind_check;
 alter table listings add constraint listings_kind_check check (kind in ('mineral','mine','opportunity','equipment','logistics'));
 alter table saved_searches drop constraint if exists saved_searches_kind_check;
+
+-- Requests for quotes and news
+create table if not exists rfqs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users on delete cascade,
+  type text not null check (type in ('mineral','equipment','logistics')),
+  category text not null, title text not null, quantity text, country text not null,
+  budget text, details text not null,
+  status text not null default 'open' check (status in ('open','closed','removed')),
+  expires_at timestamptz not null default now() + interval '30 days',
+  created_at timestamptz not null default now()
+);
+create index if not exists rfqs_browse on rfqs (status, type, country);
+create table if not exists rfq_replies (rfq_id uuid not null references rfqs on delete cascade, user_id uuid not null references users on delete cascade, created_at timestamptz not null default now(), primary key (rfq_id, user_id));
+create table if not exists news (
+  id uuid primary key default gen_random_uuid(), slug text not null unique, title text not null, summary text not null, body text not null,
+  published boolean not null default false, published_at timestamptz, created_at timestamptz not null default now()
+);
+alter table rfqs enable row level security; alter table rfq_replies enable row level security; alter table news enable row level security;

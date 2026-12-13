@@ -36,6 +36,10 @@ function answer(method: string, path: string, q: URLSearchParams, body: any): an
   if (path === "/login" || path === "/register") { role = body?.account_type === "investor" ? "investor" : "seller"; return { ok: true }; }
   if (path === "/logout") { role = "visitor"; return { ok: true }; }
   if (path === "/content") return {};
+  if (path === "/rfqs") return [{ id: "r1", type: "mineral", category: "Chrome", title: "500 tonnes of chrome ore, delivered to Durban (sample)", quantity: "500 tonnes", country: "South Africa", status: "open", created_at: soon(-2), expires_at: soon(28), requester: "Sample Buyer (fictional)", company_verified: true, replies: 2 }];
+  if (a === "rfqs" && id) return { id, type: "mineral", category: "Chrome", title: "500 tonnes of chrome ore, delivered to Durban (sample)", quantity: "500 tonnes", country: "South Africa", status: "open", created_at: soon(-2), expires_at: soon(28), requester: "Sample Buyer (fictional)", company_verified: true, details: role === "visitor" ? null : "Sample details only.", budget: role === "visitor" ? null : "US$ 240 per tonne", replies: 2, is_owner: false, replied: false };
+  if (path === "/news") return [{ slug: "welcome", title: "Welcome to ONMCONNECT (sample)", summary: "A sample article for this preview.", published_at: soon(-3) }];
+  if (a === "news" && id) return { slug: id, title: "Welcome to ONMCONNECT (sample)", summary: "Sample", body: "## Sample heading\n\nThis is sample text in the preview.", published_at: soon(-3) };
   if (path === "/home") return { mineral: kind("mineral"), mine: kind("mine"), opportunity: kind("opportunity"), equipment: kind("equipment"), logistics: kind("logistics"), companies: [owner] };
   if (path === "/listings" && method === "GET") {
     const has = (l: any) => `${l.title} ${l.category} ${l.location}`.toLowerCase().includes((q.get("q") || "").toLowerCase());

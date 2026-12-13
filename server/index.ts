@@ -12,6 +12,7 @@ import "./analytics";
 import "./wallet";
 import "./growth";
 import "./extras";
+import "./more";
 import { ownerExists } from "./owner";
 import { runJobs } from "./jobs";
 
@@ -28,6 +29,8 @@ const PAGES: Record<string, [string, string]> = {
   "/about": ["About ONMCONNECT", "A mining marketplace and investment network starting in Africa."],
   "/minerals": ["Mineral Marketplace", "Gold, diamonds, copper, lithium, chrome and more from mine owners and suppliers."],
   "/mines": ["Mines for Sale", "Mining operations available for acquisition or investment."],
+  "/requests": ["Requests for Quotes", "Buyers post what they need: minerals, equipment or transport. Sellers and providers respond."],
+  "/news": ["Mining News and Updates", "News and updates from ONMCONNECT for mine owners, buyers and investors."],
   "/equipment": ["Mining Equipment and Machinery for Sale", "Excavators, trucks, drilling rigs, crushers and spare parts from verified sellers."],
   "/logistics": ["Mining Logistics and Transport", "Haulage, freight, customs clearance, warehousing and inspection for minerals and equipment."],
   "/investments": ["Mining Investment Opportunities", "Joint ventures, equity partnerships, exploration and expansion projects."],
@@ -60,6 +63,15 @@ async function page(path: string, gate = "") {
     status = 200; title = guide.title; desc = guide.desc;
     body = `<h1>${esc(guide.title)}</h1>` + guide.body.split(/\n{2,}/).map((p) => (p.startsWith("## ") ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`)).join("");
     ld = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Article", headline: guide.title, description: guide.desc, publisher: { "@type": "Organization", name: "ONMCONNECT" } }).replace(/</g, "\\u003c")}</script>`;
+  }
+  const nm = path.match(/^\/news\/([\w-]+)$/);
+  if (nm) {
+    const [n] = await sql`select title, summary, body, published_at from news where slug = ${nm[1]} and published`;
+    if (n) {
+      status = 200; title = n.title; desc = n.summary.slice(0, 160);
+      body = `<h1>${esc(n.title)}</h1>` + n.body.split(/\n{2,}/).map((p: string) => (p.startsWith("## ") ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`)).join("");
+      ld = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "NewsArticle", headline: n.title, description: desc, datePublished: n.published_at, publisher: { "@type": "Organization", name: "ONMCONNECT" } }).replace(/</g, "\\u003c")}</script>`;
+    }
   }
   if (path === "/guides") body = `<h1>Mining guides</h1><ul>${GUIDES.map((g) => `<li><a href="/guides/${g.slug}">${esc(g.title)}</a></li>`).join("")}</ul>`;
   if (path === "/") ld = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }).replace(/</g, "\\u003c")}</script>`;
@@ -144,7 +156,7 @@ export function start(port = Number(env.PORT || 3000)) {
             if (x.kind === "opportunity" && c) pages.add(`/investments/${c}`);
           }
           const hidden = new Set(["/login", "/register", "/unsubscribe", "/terms", "/privacy"]);
-          const urls = [...Object.keys(PAGES).filter((p) => !hidden.has(p)), ...GUIDES.map((g) => "/guides/" + g.slug), ...pages, ...rows.map((r: any) => "/listing/" + r.id)];
+          const urls = [...Object.keys(PAGES).filter((p) => !hidden.has(p)), ...GUIDES.map((g) => "/guides/" + g.slug), ...(await sql`select slug from news where published`).map((n: any) => "/news/" + n.slug), ...pages, ...rows.map((r: any) => "/listing/" + r.id)];
           return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(APP_URL + u)}</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml" } });
         }
         if (/\.\w+$/.test(path)) {

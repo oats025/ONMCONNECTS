@@ -449,3 +449,32 @@ test("equipment and logistics sections", async () => {
   expect((await req(buyer, "POST", "/api/listings", equip)).status).toBe(403); // buyers cannot publish
   expect((await req(buyer, "POST", "/api/searches", { kind: "equipment", params: { category: "Excavators" } })).status).toBe(200);
 });
+
+test("requests for quotes and news", async () => {
+  const buyer = await join("rfqbuyer@example.com", "mineral_buyer"), seller = await join("rfqseller@example.com", "mineral_supplier", true, { company: "Rfq Supply" });
+  const rfq = { type: "mineral", category: "Chrome", title: "500 tonnes chrome ore to Durban", quantity: "500 tonnes", country: "South Africa", budget: "US$240/t", details: "42% Cr2O3 minimum, CIF Durban" };
+  expect((await req(null, "POST", "/api/rfqs", rfq)).status).toBe(401);
+  expect((await req(buyer, "POST", "/api/rfqs", { ...rfq, category: "Excavators" })).status).toBe(400);
+  const r = await req(buyer, "POST", "/api/rfqs", rfq); expect(r.status).toBe(201);
+  const id = r.data.id;
+  const pub = (await req(null, "GET", `/api/rfqs/${id}`)).data; expect(pub.details).toBeNull(); expect(pub.budget).toBeNull(); // members only
+  expect((await req(seller, "GET", `/api/rfqs/${id}`)).data.details).toContain("Cr2O3");
+  expect((await req(null, "GET", "/api/rfqs?type=mineral")).data.length).toBeGreaterThan(0);
+  expect((await req(buyer, "POST", `/api/rfqs/${id}/respond`, {})).status).toBe(403); // buyers cannot respond
+  expect((await req(seller, "POST", `/api/rfqs/${id}/respond`, {})).status).toBe(200);
+  expect((await req(seller, "GET", `/api/rfqs/${id}`)).data.replies).toBe(1);
+  await req(seller, "POST", `/api/rfqs/${id}/respond`, {}); expect((await req(seller, "GET", `/api/rfqs/${id}`)).data.replies).toBe(1); // counted once
+  expect((await req(seller, "POST", `/api/rfqs/${id}/close`, {})).status).toBe(200); // not the owner: nothing changes
+  expect((await req(null, "GET", `/api/rfqs/${id}`)).status).toBe(200);
+  await req(buyer, "POST", `/api/rfqs/${id}/close`, {});
+  expect((await req(null, "GET", `/api/rfqs/${id}`)).status).toBe(404);
+  // news is written by the admin only
+  const boss = await join("newsboss@example.com", "investor"); await sql`update users set role = 'admin' where id = ${boss.id}`;
+  expect((await req(buyer, "POST", "/api/admin/news", { title: "x", summary: "y", body: "z" })).status).toBe(404);
+  expect((await req(boss, "POST", "/api/admin/news", { title: "Chrome prices rise", summary: "A short summary", body: "## Heading\n\nText here", published: true })).status).toBe(200);
+  expect((await req(boss, "POST", "/api/admin/news", { title: "Draft piece", summary: "s", body: "b" })).status).toBe(200);
+  const list = (await req(null, "GET", "/api/news")).data; expect(list.map((n: any) => n.slug)).toEqual(["chrome-prices-rise"]);
+  expect((await req(null, "GET", "/api/news/chrome-prices-rise")).data.body).toContain("Text here");
+  const html = await (await fetch(BASE + "/news/chrome-prices-rise")).text(); expect(html).toContain("NewsArticle");
+  expect(await (await fetch(BASE + "/sitemap.xml")).text()).toContain("/news/chrome-prices-rise");
+});

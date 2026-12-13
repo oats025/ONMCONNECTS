@@ -49,6 +49,11 @@ cancellation with every gateway you switch on, and check an email arrives.
 ## Equipment and logistics
 Two extra sections, `/equipment` (machinery, vehicles, spare parts) and `/logistics` (haulage, freight, customs, warehousing, inspection). They use the same US$50 a month membership as everything else. A sixth account type, "Equipment & Logistics Provider", can publish them; mine owners, suppliers and mining companies can too. Categories and fields are in shared/config.ts.
 
+## Requests, news and languages
+- **Requests for quotes** (/requests): members post what they need (minerals, equipment, transport). Details and budget are for active members; sellers, equipment dealers and logistics providers respond, which opens a private conversation. Open for 30 days; limited to 5 posts a day; admins can remove a request.
+- **News** (/news): write articles in the admin "news" tab. Published ones get their own page, search markup and a sitemap entry.
+- **Languages**: menus and buttons in English, French, Portuguese, Spanish, Arabic (right-to-left) and Chinese. Listings, guides and news stay in their written language.
+
 ## More features
 - **Currency choice**: visitors view prices in about 30 currencies (indicative; billing is always US$). Update rates in `CURRENCIES` in shared/config.ts now and then.
 - **Languages**: menus and buttons in English, French and Portuguese (web/i18n.ts). Listings and guides stay in their written language.

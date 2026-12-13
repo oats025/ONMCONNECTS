@@ -8,10 +8,11 @@ import { Admin } from "./admin";
 import { OwnerGate } from "./owner";
 import { GuidesIndex, GuidePage, Unsubscribe } from "./growth";
 import { landing } from "../shared/config";
+import { Requests, NewRequest, RequestPage, NewsIndex, NewsPage } from "./more";
 import { t, getLang, setLang, LANGS } from "./i18n";
 import "./styles.css";
 
-const NAV: [string, string][] = [["/minerals", "Minerals"], ["/mines", "Mines for Sale"], ["/investments", "Investments"], ["/equipment", "Equipment"], ["/logistics", "Logistics"], ["/owners", "Mine Owners"], ["/guides", "Guides"], ["/pricing", "Pricing"]];
+const NAV: [string, string][] = [["/minerals", "Minerals"], ["/mines", "Mines for Sale"], ["/investments", "Investments"], ["/equipment", "Equipment"], ["/logistics", "Logistics"], ["/owners", "Mine Owners"], ["/requests", "Requests"], ["/pricing", "Pricing"]];
 
 // Present only when the server delivered the secret admin address.
 const gate = document.querySelector('meta[name="owner-gate"]');
@@ -52,7 +53,7 @@ function App() {
   const missing = <div className="wrap section"><h1>Page not found</h1><Link to="/">Go home</Link></div>;
   const place = landing(path);
   const page = path === "/" ? <Home /> : path === "/about" ? <Prose name="about" title="About ONMCONNECT" />
-    : path === "/minerals" ? <Browse key="mineral" kind="mineral" /> : path === "/mines" ? <Browse key="mine" kind="mine" /> : path === "/investments" ? <Browse key="opportunity" kind="opportunity" /> : path === "/equipment" ? <Browse key="equipment" kind="equipment" /> : path === "/logistics" ? <Browse key="logistics" kind="logistics" />
+    : path === "/minerals" ? <Browse key="mineral" kind="mineral" /> : path === "/mines" ? <Browse key="mine" kind="mine" /> : path === "/investments" ? <Browse key="opportunity" kind="opportunity" /> : path === "/requests" ? <Requests /> : path === "/requests/new" ? <NewRequest /> : a === "requests" ? <RequestPage key={b} id={b} /> : path === "/news" ? <NewsIndex /> : a === "news" ? <NewsPage key={b} slug={b} /> : path === "/equipment" ? <Browse key="equipment" kind="equipment" /> : path === "/logistics" ? <Browse key="logistics" kind="logistics" />
     : place ? <Browse key={path} kind={place.kind} place={place} /> : path === "/guides" ? <GuidesIndex /> : a === "guides" ? <GuidePage key={b} id={b} /> : path === "/unsubscribe" ? <Unsubscribe />
     : a === "listing" ? <Listing key={b} id={b} /> : path === "/owners" ? <Owners /> : a === "owners" ? <Owner key={b} id={b} />
     : path === "/pricing" ? <><header className="page-head"><div className="wrap"><h1>Membership and Pricing</h1><p>One plan. Every feature.</p></div></header><Membership /></>
@@ -82,7 +83,7 @@ function App() {
     <main key={getCurrency() + getLang()}>{page}</main>
     <footer><div className="wrap">
       <div><div className="brand">ONM<span>CONNECT</span></div><p className="muted">{t("The world of mining, connected.")}</p></div>
-      <div>{NAV.map(([to, l]) => <Link key={to} to={to}>{t(l)}</Link>)}</div>
+      <div>{NAV.map(([to, l]) => <Link key={to} to={to}>{t(l)}</Link>)}<Link to="/guides">{t("Guides")}</Link><Link to="/news">{t("News")}</Link></div>
       <div><Link to="/about">{t("About ONMCONNECT")}</Link><Link to="/contact">{t("Contact Us")}</Link><Link to="/help">{t("Help Centre")}</Link><Link to="/terms">{t("Terms and Conditions")}</Link><Link to="/privacy">{t("Privacy Policy")}</Link></div>
       {(content.data?.contact_email || content.data?.contact_phone || content.data?.contact_address) && <p className="muted small">{[content.data.contact_address, content.data.contact_phone, content.data.contact_email].filter(Boolean).join(" · ")}</p>}
       <p className="muted small">ONMCONNECT introduces members to one another and is not a party to their transactions. Do your own due diligence. © {new Date().getFullYear()}</p>
