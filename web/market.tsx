@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, upload, useLoad, useSession, go, here, href, Link, Card, Gem, Badges, Form, Input, Err, Note, Loading, Empty, money, date, COUNTRIES, ACCOUNT_TYPES } from "./ui";
+import { Reviews } from "./extras";
+import { api, upload, useLoad, useSession, go, here, href, Link, Card, Gem, Badges, Form, Input, Err, Note, Loading, Empty, money, Share, date, COUNTRIES, ACCOUNT_TYPES } from "./ui";
 import { SaveSearch, Explore } from "./growth";
 import { type Landing } from "../shared/config";
 import { FIELDS, KINDS, MINERALS, OP_STATUS, OPPORTUNITY_TYPES, DOC_PURPOSES, type Kind } from "../shared/config";
@@ -125,6 +126,7 @@ export function Listing({ id }: { id: string }) {
         <div className="panel">
           <p className="eyebrow">{kind === "mine" ? "Asking price" : kind === "opportunity" ? "Investment sought" : "Price"}</p>
           <p className="big">{money(l.price, kind === "mineral" ? l.price_unit : undefined)}</p>
+          <Share title={l.title} />
           {l.is_owner ? <Link className="btn gold" to={`/dashboard?tab=edit&id=${l.id}`}>Edit listing</Link> : <>
             <Contact target={{ listing_id: l.id }} title={l.title} />
             {me.user && <button className="btn" onClick={async () => { await api(`/saved/${l.id}`, {}); reload(); }}>{l.saved ? "★ Saved" : "☆ Save"}</button>}
@@ -174,6 +176,7 @@ export function Owner({ id }: { id: string }) {
     <p className="pre">{o.bio}</p>
     {o.contact && <p>{o.contact.name} · {o.contact.email} · {o.contact.phone} {o.contact.website}</p>}
     {me.user?.id !== o.id && <div className="panel narrow"><Contact target={{ user_id: o.id }} title={o.name} /><Report target={{ user_id: o.id }} /></div>}
+    <Reviews id={o.id} />
     <h2>Listings</h2>
     {o.listings.length ? <div className="grid">{o.listings.map((l: any) => <Card key={l.id} l={l} />)}</div> : <Empty>No live listings.</Empty>}
   </div>;
@@ -182,13 +185,13 @@ export function Owner({ id }: { id: string }) {
 export function Editor({ id }: { id?: string }) {
   const { data: l, error, reload } = useLoad(id ? `/listings/${id}` : null);
   const [kind, setKind] = useState<Kind>((new URLSearchParams(location.search).get("kind") as Kind) || "mineral");
-  const [saved, setSaved] = useState(""); const [problem, setProblem] = useState("");
+  const [saved, setSaved] = useState(""); const [problem, setProblem] = useState(""); const [expires, setExpires] = useState("");
   if (id && !l) return <Loading error={error} />;
   const k: Kind = l?.kind ?? kind;
   const value = (key: string) => l?.[key] ?? l?.details?.[key];
   const addFiles = async (files: FileList | null, purpose: string) => {
     setProblem("");
-    try { for (const f of Array.from(files ?? [])) await upload(f, purpose, id); } catch (e: any) { setProblem(e.message); }
+    try { for (const f of Array.from(files ?? [])) await upload(f, purpose, id, expires); } catch (e: any) { setProblem(e.message); }
     reload();
   };
   return <>
@@ -203,6 +206,8 @@ export function Editor({ id }: { id?: string }) {
     <h2>Photographs and documents</h2>
     {!id ? <p className="muted">Submit the listing first, then add photographs, assay certificates, licences and reports here.</p> : <>
       <Err>{problem}</Err>
+      <label className="inline-date"><span>Expiry date of the document you are about to upload (licences, permits; optional)</span><input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} /></label>
+      <p className="muted small">We remind you 30 days before it expires. After that date its verified badge is removed.</p>
       <div className="uploads">{Object.entries(DOC_PURPOSES).filter(([, d]) => d.kinds.includes(k)).map(([p, d]) => <label key={p}><span>{d.label}</span>
         <input type="file" multiple accept={p === "photo" ? "image/jpeg,image/png,image/webp" : p === "video" ? "video/mp4" : ".pdf,.jpg,.jpeg,.png,.docx,.xlsx"}
           onChange={(e) => { addFiles(e.target.files, p); e.target.value = ""; }} /></label>)}</div>

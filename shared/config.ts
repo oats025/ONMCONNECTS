@@ -116,3 +116,11 @@ export function landing(path: string): Landing | null {
   if (root === "investments") return { kind: "opportunity", country, title: `Mining investment opportunities in ${country}`, h1: `Mining investment opportunities in ${country}`, intro: `Joint ventures, equity partnerships and projects in ${country} that are looking for capital.` };
   return null;
 }
+
+/** Display currencies. Prices are always set and charged in US dollars; other currencies are indicative only.
+ *  Rates are approximate: update them from time to time (units of currency per US$1). */
+export const CURRENCIES: Record<string, number> = {
+  USD: 1, EUR: 0.92, GBP: 0.78, ZAR: 18, AUD: 1.52, CAD: 1.37, CNY: 7.2, INR: 84, AED: 3.67, SAR: 3.75,
+  NGN: 1500, KES: 129, GHS: 15, ZMW: 27, TZS: 2600, UGX: 3700, MZN: 64, NAD: 18, AOA: 920, XOF: 605, EGP: 49,
+  MAD: 10, BRL: 5.5, CLP: 950, PEN: 3.75, MXN: 18, JPY: 150, KRW: 1380, TRY: 34, RUB: 95, CHF: 0.88,
+};

@@ -75,11 +75,12 @@ export function ContactPage() {
 }
 
 export function Login() {
-  const { refresh } = useSession();
+  const { refresh } = useSession(); const [needCode, setNeed] = useState(false);
   return <div className="wrap section auth"><h1>Sign in</h1>
-    <Form submit="Sign in" onSubmit={async (v) => { await api("/login", v); await refresh(); go("/dashboard"); }}>
+    <Form submit="Sign in" onSubmit={async (v) => { const r = await api("/login", v); if (r.need_code) { setNeed(true); return; } await refresh(); go("/dashboard"); }}>
       <label><span>Email</span><input name="email" type="email" autoComplete="email" required /></label>
       <label><span>Password</span><input name="password" type="password" autoComplete="current-password" required /></label>
+      {needCode && <label><span>6-digit code from your authenticator app</span><input name="code" inputMode="numeric" maxLength={6} autoComplete="one-time-code" autoFocus required /></label>}
     </Form>
     <p><Link to="/forgot">Forgot your password?</Link> · <Link to="/register">Create an account</Link></p></div>;
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode, type FormEvent } from "react";
-import { COUNTRIES, ACCOUNT_TYPES, type Field } from "../shared/config";
+import { COUNTRIES, ACCOUNT_TYPES, CURRENCIES, type Field } from "../shared/config";
 import { DIAL_CODES, splitPhone } from "../shared/dialcodes";
 
 export { ACCOUNT_TYPES, COUNTRIES };
@@ -9,10 +9,11 @@ export async function api<T = any>(path: string, body?: unknown, method = body ?
   if (!r.ok) throw new Error(data.error || "Request failed");
   return data;
 }
-export async function upload(file: File, purpose: string, listingId?: string) {
+export async function upload(file: File, purpose: string, listingId?: string, expires?: string) {
   const f = new FormData();
   f.set("file", file); f.set("purpose", purpose);
   if (listingId) f.set("listing_id", listingId);
+  if (expires) f.set("expires_on", expires);
   const r = await fetch("/api/files", { method: "POST", body: f });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`${file.name}: ${data.error || "upload failed"}`);
@@ -44,7 +45,33 @@ export type Me = { user: any; unread?: number; notifications?: any[] };
 export const Session = createContext<{ me: Me; refresh: () => Promise<void> }>({ me: { user: null }, refresh: async () => {} });
 export const useSession = () => useContext(Session);
 
-export const money = (v: any, unit?: string) => v == null || v === "" ? "Price on application" : "US$" + Number(v).toLocaleString("en-US") + (unit ? ` / ${unit}` : "");
+let currency = "USD";
+try { const s = localStorage.getItem("currency"); if (s && CURRENCIES[s]) currency = s; } catch {}
+export const getCurrency = () => currency;
+export function setCurrency(c: string) { currency = c; try { localStorage.setItem("currency", c); } catch {} }
+/** Prices are stored in US dollars; the visitor may view them converted (indicative). */
+export const money = (v: any, unit?: string) => {
+  if (v == null || v === "") return "Price on application";
+  const n = Number(v) * CURRENCIES[currency];
+  const text = currency === "USD" ? "US$" + Number(v).toLocaleString("en-US")
+    : "≈ " + new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n < 100 ? 2 : 0 }).format(n);
+  return text + (unit ? ` / ${unit}` : "");
+};
+/** Always US dollars (billing, wallet). */
+export const usd = (v: any) => "US$" + Number(v).toLocaleString("en-US");
+export function CurrencyPicker({ onChange }: { onChange: () => void }) {
+  return <select className="cur" aria-label="Display currency" title="Prices are set in US$; other currencies are approximate" value={currency}
+    onChange={(e) => { setCurrency(e.target.value); onChange(); }}>{Object.keys(CURRENCIES).map((c) => <option key={c}>{c}</option>)}</select>;
+}
+/** WhatsApp and copy-link buttons. */
+export function Share({ title }: { title: string }) {
+  const [done, set] = useState(false);
+  const url = typeof location !== "undefined" ? location.href.split("#")[0] + (location.hash || "") : "";
+  return <p className="row share">
+    <a className="btn" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(title + " " + url)}`}>Share on WhatsApp</a>
+    <button className="btn" onClick={async () => { try { await navigator.clipboard.writeText(url); set(true); setTimeout(() => set(false), 2000); } catch {} }}>{done ? "Copied ✓" : "Copy link"}</button>
+  </p>;
+}
 export const date = (v: any) => v ? new Date(v).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 
 export const Err = ({ children }: { children?: ReactNode }) => children ? <p className="err" role="alert">{children}</p> : null;
@@ -57,6 +84,7 @@ export function Badges({ x }: { x: any }) {
     {x.owner_verified && <span className="badge ok">✓ Verified Mine Owner</span>}
     {x.company_verified && <span className="badge ok">✓ Verified Company</span>}
     {x.licence_verified && <span className="badge ok">✓ Licence checked</span>}
+    {x.featured && <span className="badge">★ Featured</span>}
   </span>;
 }
 

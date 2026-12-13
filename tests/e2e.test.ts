@@ -390,3 +390,41 @@ test("saved searches email new matches once a day, and one tap stops them", asyn
   await req(saver, "POST", `/api/searches/remove/${other2.items[0].id}`, {});
   expect((await req(saver, "GET", "/api/searches")).data.items.length).toBe(0);
 });
+
+test("two-step sign-in, reviews, broadcast and document expiry", async () => {
+  const { totp } = await import("../server/extras");
+  const a = await join("rv1@example.com", "investor"), b = await join("rv2@example.com", "mine_owner");
+  // two-step sign-in
+  const start = (await req(a, "POST", "/api/2fa/start", {})).data;
+  expect((await req(a, "POST", "/api/2fa/enable", { code: "000000" })).status).toBe(400);
+  expect((await req(a, "POST", "/api/2fa/enable", { code: totp(start.secret) })).status).toBe(200);
+  expect(JSON.stringify((await req(a, "GET", "/api/me")).data)).not.toContain(start.secret); // the secret never comes back
+  const login = (code?: string) => req(null, "POST", "/api/login", { email: a.email, password: "correct-horse-battery", ...(code ? { code } : {}) });
+  expect((await login()).data.need_code).toBe(true);
+  expect((await login("123456")).status).toBe(401);
+  const ok = await login(totp(start.secret)); expect(ok.status).toBe(200); expect(ok.headers.get("set-cookie")).toContain("onm_session");
+  // reviews need a real two-way conversation
+  expect((await req(a, "POST", `/api/reviews/${b.id}`, { rating: 5, body: "Great" })).status).toBe(403);
+  const conv = (await req(a, "POST", "/api/conversations", { user_id: b.id, body: "Hello" })).data.id;
+  expect((await req(a, "POST", `/api/reviews/${b.id}`, { rating: 5, body: "Great" })).status).toBe(403); // b has not answered yet
+  await req(b, "POST", `/api/conversations/${conv}`, { body: "Hi" });
+  expect((await req(a, "POST", `/api/reviews/${b.id}`, { rating: 9, body: "x" })).status).toBe(400);
+  expect((await req(a, "POST", `/api/reviews/${b.id}`, { rating: 4, body: "Honest and quick to answer" })).status).toBe(200);
+  expect((await req(a, "POST", `/api/reviews/${a.id}`, { rating: 5, body: "me" })).status).toBe(403);
+  const r = (await req(null, "GET", `/api/reviews/${b.id}`)).data; expect(r.count).toBe(1); expect(r.average).toBe(4);
+  // broadcast is admin-only
+  expect((await req(b, "POST", "/api/admin/broadcast", { subject: "Hi", body: "Hello all" })).status).toBe(404);
+  const boss = await join("bcast@example.com", "investor"); await sql`update users set role = 'admin' where id = ${boss.id}`;
+  const sent = await req(boss, "POST", "/api/admin/broadcast", { subject: "News for members", body: "New minerals added" });
+  expect(sent.status).toBe(200); expect(sent.data.sent).toBeGreaterThan(2);
+  await waitMail("rv2@example.com", /News for members/);
+  // an expired licence loses its verified badge
+  await sql`update users set trial_ends_at = now() + interval '5 days' where id = ${b.id}`;
+  const lid = (await req(b, "POST", "/api/listings", { ...mine, title: "Expiry mine" })).data.id;
+  const f = new FormData(); f.set("file", new File(["%PDF-1.4 licence"], "licence.pdf")); f.set("purpose", "licence"); f.set("listing_id", lid); f.set("expires_on", "2020-01-01");
+  expect((await req(b, "POST", "/api/files", f)).status).toBe(200);
+  await sql`update listings set licence_verified = true where id = ${lid}`;
+  await (await import("../server/extras")).runExtras();
+  expect((await sql`select licence_verified from listings where id = ${lid}`)[0].licence_verified).toBe(false);
+  expect((await req(b, "GET", "/api/me")).data.notifications.some((n: any) => /expired/.test(n.body))).toBe(true);
+});

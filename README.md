@@ -46,6 +46,18 @@ cancellation with every gateway you switch on, and check an email arrives.
 - **Saved-search alerts**: members save a search from any browse page; a daily job emails new matches (needs RESEND_API_KEY). One-tap unsubscribe.
 - **Guides and FAQ**: /guides and the home-page FAQ (FAQPage markup). Edit text in shared/guides.ts.
 
+## More features
+- **Currency choice**: visitors view prices in about 30 currencies (indicative; billing is always US$). Update rates in `CURRENCIES` in shared/config.ts now and then.
+- **Languages**: menus and buttons in English, French and Portuguese (web/i18n.ts). Listings and guides stay in their written language.
+- **Share**: WhatsApp and copy-link buttons on listings; optional WhatsApp chat button (set CONTACT_WHATSAPP).
+- **Contact details**: CONTACT_EMAIL, CONTACT_PHONE, CONTACT_WHATSAPP, CONTACT_ADDRESS show in the footer.
+- **Featured listings**: sellers press "Feature" and you get a notification and email; you grant it in the admin Listings tab (take payment for it yourself, for example by PayPal).
+- **Reviews**: members can review each other only after both have sent messages. Admins can hide a review.
+- **Document expiry**: sellers can set an expiry date on a licence or permit; they are reminded 30 days before and the badge is removed after.
+- **Two-step sign-in**: Dashboard, Security tab (authenticator app). Turn it on for the admin account. If a phone is lost, run `bun server/cli.ts reset-2fa you@example.com`.
+- **Email all members** (admin tab "email") and a **monthly revenue email** to the owner on the 1st.
+- **Installable app**: members can add the site to their phone's home screen (needs https).
+
 ## Before launch
 - [ ] Lawyer review of Terms and Privacy (Admin → Content). They are drafts.
 - [ ] Confirm which licences apply to a marketplace advertising gold, diamonds and mines in your country.

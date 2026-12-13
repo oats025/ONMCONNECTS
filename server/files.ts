@@ -50,6 +50,7 @@ route("POST", "/api/files", async (c) => {
   const [row] = await sql`insert into files ${sql({
     owner_id: u.id, listing_id: purpose in DOC_PURPOSES ? listingId : null, purpose,
     name: f.name.replace(/[^\p{L}\p{N} ._()-]/gu, "_").slice(-120), mime, size: f.size, storage_key: key,
+    expires_on: /^\d{4}-\d{2}-\d{2}$/.test(String(form.get("expires_on") ?? "")) && purpose in DOC_PURPOSES ? String(form.get("expires_on")) : null,
   })} returning id, name, purpose, mime, size, review`;
   if (purpose === "avatar") await sql`update users set avatar_file = ${row.id} where id = ${u.id}`;
   if (purpose === "logo") await sql`update users set logo_file = ${row.id} where id = ${u.id}`;

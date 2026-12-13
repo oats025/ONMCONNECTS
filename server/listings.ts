@@ -134,7 +134,7 @@ route("DELETE", "/api/listings/:id", async (c) => {
 
 route("GET", "/api/me/listings", async (c) => {
   const u = requireUser(c.user);
-  return sql`select l.id, l.kind, l.title, l.status, l.reject_reason, l.views, l.licence_verified, l.created_at,
+  return sql`select l.id, l.kind, l.title, l.status, l.reject_reason, l.views, l.licence_verified, l.featured, l.created_at,
     (select count(*)::int from saved s where s.listing_id = l.id) as saves,
     (select count(*)::int from conversations v where v.listing_id = l.id) as inquiries
     from listings l where l.owner_id = ${u.id} order by l.created_at desc`;

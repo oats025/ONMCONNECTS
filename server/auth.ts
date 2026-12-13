@@ -1,3 +1,4 @@
+import { checkTotp } from "./extras";
 import { route, sql, fail, text, json, token, sha, limit, sendEmail, membership, requireUser, APP_URL, PROD, OWNER_EMAIL, ADMIN_PATH, applyOwner, type User } from "./lib";
 import { rememberInviter } from "./growth";
 import { ACCOUNT_TYPES, COUNTRIES, TRIAL_DAYS } from "../shared/config";
@@ -12,7 +13,7 @@ export async function currentUser(req: Request): Promise<User | null> {
   return u && !u.suspended ? u : null;
 }
 export function publicSelf(u: User) {
-  const { password_hash, ...rest } = u;
+  const { password_hash, totp_secret, ...rest } = u;
   return { ...rest, membership: membership(u) };
 }
 export async function startSession(userId: string) {
@@ -90,6 +91,11 @@ route("POST", "/api/login", async (c) => {
   const ok = u ? await Bun.password.verify(String(b.password ?? ""), u.password_hash) : (await Bun.password.hash("equalise-timing"), false);
   if (!ok) fail(401, "Incorrect email or password");
   if (u.suspended) fail(403, "This account is suspended. Contact support.");
+  if (u.totp_on) {
+    if (!b.code) return json({ need_code: true }, 200);
+    limit("totp:" + u.id, 10, 900);
+    if (!checkTotp(u.totp_secret, b.code)) fail(401, "That sign-in code is not right");
+  }
   return json({ ok: true }, 200, { "set-cookie": await startSession(u.id) });
 });
 route("POST", "/api/logout", async (c) => {

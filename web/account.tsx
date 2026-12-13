@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Security, FeatureButton } from "./extras";
 import { api, upload, useLoad, useSession, go, here, Link, Card, Form, Input, PhoneInput, Note, Err, Empty, Loading, money, date, Badges, COUNTRIES } from "./ui";
 import { Editor, Report } from "./market";
 import { Alerts, Invite } from "./growth";
@@ -89,7 +90,7 @@ function MyListings() {
     {data.length ? <div className="table"><table><thead><tr><th>Listing</th><th>Type</th><th>Status</th><th>Views</th><th>Saves</th><th>Inquiries</th><th /></tr></thead>
       <tbody>{data.map((l: any) => <tr key={l.id}><td><Link to={`/listing/${l.id}`}>{l.title}</Link>{l.reject_reason && <small className="err">{l.reject_reason}</small>}</td>
         <td>{(KINDS as any)[l.kind].label}</td><td><span className={"badge " + (l.status === "approved" ? "ok" : "")}>{l.status}</span></td><td>{l.views}</td><td>{l.saves}</td><td>{l.inquiries}</td>
-        <td className="row"><Link className="btn" to={`/dashboard?tab=edit&id=${l.id}`}>Edit</Link><button className="btn" onClick={async () => { if (confirm(`Delete "${l.title}"?`)) { await api(`/listings/${l.id}`, undefined, "DELETE"); reload(); } }}>Delete</button></td></tr>)}</tbody></table></div>
+        <td className="row"><Link className="btn" to={`/dashboard?tab=edit&id=${l.id}`}>Edit</Link>{l.status === "approved" && !l.featured && <FeatureButton id={l.id} />}<button className="btn" onClick={async () => { if (confirm(`Delete "${l.title}"?`)) { await api(`/listings/${l.id}`, undefined, "DELETE"); reload(); } }}>Delete</button></td></tr>)}</tbody></table></div>
       : <Empty>You have not listed anything yet.</Empty>}
   </>;
 }
@@ -113,13 +114,13 @@ export function Dashboard({ query }: { query: URLSearchParams }) {
   const seller = SELLER_TYPES.includes(u.account_type) || u.role === "admin";
   const tab = query.get("tab") || "overview";
   const tabs: [string, string][] = [["overview", "Overview"], ...(seller ? [["listings", "My listings"], ["new", "New listing"]] as [string, string][] : []),
-    ["saved", "Saved"], ["alerts", "Alerts"], ["invite", "Invite & earn"], ["inquiries", "Inquiries"], ["membership", "Membership"], ["profile", "Profile & verification"]];
+    ["saved", "Saved"], ["alerts", "Alerts"], ["invite", "Invite & earn"], ["inquiries", "Inquiries"], ["membership", "Membership"], ["profile", "Profile & verification"], ["security", "Security"]];
   return <div className="wrap section">
     <p className="eyebrow">Dashboard</p><h1>Welcome, {u.full_name.split(" ")[0]}</h1>
     <MembershipBanner />
     <nav className="tabs">{tabs.map(([k, v]) => <Link key={k} to={`/dashboard?tab=${k}`} className={tab === k ? "on" : ""}>{v}</Link>)}<Link to="/messages">Messages{me.unread ? ` (${me.unread})` : ""}</Link></nav>
     {tab === "listings" ? <MyListings /> : tab === "new" ? <Editor key="new" /> : tab === "edit" ? <Editor key={query.get("id")!} id={query.get("id")!} />
-      : tab === "saved" ? <Saved /> : tab === "alerts" ? <Alerts /> : tab === "invite" ? <Invite /> : tab === "inquiries" ? <Inquiries /> : tab === "membership" ? <Billing /> : tab === "profile" ? <Profile /> : <>
+      : tab === "saved" ? <Saved /> : tab === "alerts" ? <Alerts /> : tab === "invite" ? <Invite /> : tab === "inquiries" ? <Inquiries /> : tab === "membership" ? <Billing /> : tab === "profile" ? <Profile /> : tab === "security" ? <Security /> : <>
       <div className="grid tiles">
         {seller && <Link className="tile" to="/dashboard?tab=new"><h3>Publish</h3><p>Minerals, a mine for sale or an investment opportunity.</p></Link>}
         <Link className="tile" to="/minerals"><h3>Browse minerals</h3><p>Find supply by mineral, country and grade.</p></Link>

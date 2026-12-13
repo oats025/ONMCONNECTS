@@ -136,4 +136,9 @@ route("PUT", "/api/admin/content", async (c) => {
   await log(a, "content", b.key);
   return { ok: true };
 });
-route("GET", "/api/content", async () => Object.fromEntries((await sql`select key, value from content`).map((r: any) => [r.key, r.value])));
+route("GET", "/api/content", async () => ({
+  ...Object.fromEntries((await sql`select key, value from content`).map((r: any) => [r.key, r.value])),
+  // Public contact details come from the server settings, so they can be changed without touching the code.
+  contact_email: process.env.CONTACT_EMAIL || "", contact_phone: process.env.CONTACT_PHONE || "",
+  contact_whatsapp: (process.env.CONTACT_WHATSAPP || "").replace(/\D/g, ""), contact_address: process.env.CONTACT_ADDRESS || "",
+}));

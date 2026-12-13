@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, upload, useLoad, Link, Form, Note, Err, Empty, date } from "./ui";
 import { DEFAULTS } from "./copy";
+import { Broadcast } from "./extras";
 import { Columns, Bars } from "./charts";
 
 const act = async (fn: () => Promise<unknown>, reload: () => void) => { try { await fn(); reload(); } catch (e: any) { alert(e.message); } };
@@ -159,7 +160,7 @@ function Content() {
     <input type="file" accept="image/*" onChange={async (e) => { try { await upload(e.target.files![0], "site"); setMsg("Photograph updated."); } catch (x: any) { setError(x.message); } }} /></>;
 }
 
-const TABS = { analytics: Analytics, wallet: Wallet, listings: Listings, users: Users, payments: Payments, reports: Reports, content: Content };
+const TABS = { analytics: Analytics, wallet: Wallet, listings: Listings, users: Users, payments: Payments, reports: Reports, email: Broadcast, content: Content };
 export function Admin({ query, base }: { query: URLSearchParams; base: string }) {
   const tab = (query.get("tab") || "analytics") as keyof typeof TABS; const View = TABS[tab] ?? Analytics;
   return <div className="wrap section"><p className="eyebrow">Administration</p><h1>Control panel</h1>

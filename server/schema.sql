@@ -142,3 +142,20 @@ do $$ declare t text; begin
     execute format('alter table public.%I enable row level security', t);
   end loop;
 end $$;
+
+-- Extras: two-step sign-in, reviews, document expiry, featuring requests
+alter table users add column if not exists totp_secret text;
+alter table users add column if not exists totp_on boolean not null default false;
+alter table files add column if not exists expires_on date;
+create table if not exists reviews (
+  id uuid primary key default gen_random_uuid(),
+  reviewer uuid not null references users on delete cascade,
+  reviewee uuid not null references users on delete cascade,
+  rating int not null check (rating between 1 and 5),
+  body text not null,
+  hidden boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (reviewer, reviewee), check (reviewer <> reviewee)
+);
+create index if not exists reviews_reviewee on reviews (reviewee);
+alter table reviews enable row level security;

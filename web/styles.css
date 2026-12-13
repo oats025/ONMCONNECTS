@@ -96,3 +96,5 @@ footer{border-top:1px solid var(--line);margin-top:50px;padding:40px 0}footer .w
 .faq{border-bottom:1px solid var(--line);padding:12px 0}.faq summary{cursor:pointer;font-weight:700}.faq p{margin:.6em 0 0;color:var(--muted)}
 .cta{background:radial-gradient(ellipse at 50% 0,#2b220a,#0d0c09 70%);border-block:1px solid #4a3d14;text-align:center;padding:48px 0;margin-top:20px}
 .phone{display:flex;gap:8px}.phone select{flex:0 0 46%;min-width:0}.phone input{flex:1;min-width:0}
+.cur{background:transparent;color:inherit;border:1px solid #444;border-radius:6px;padding:4px 6px;width:auto}.share{flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.wa-float{position:fixed;right:16px;bottom:16px;z-index:40;background:#25d366;color:#04210f;font-weight:700;border-radius:999px;padding:10px 16px;box-shadow:0 4px 16px #0008;text-decoration:none}.wa-float span{margin-left:4px}@media(max-width:600px){.wa-float span{display:none}}.key{font-size:1.2rem;letter-spacing:.1em;color:var(--gold,#d4af37)}.gold{color:var(--gold,#d4af37)}.inline-date{display:block;margin:8px 0}

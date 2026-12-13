@@ -11,6 +11,7 @@ import "./admin";
 import "./analytics";
 import "./wallet";
 import "./growth";
+import "./extras";
 import { ownerExists } from "./owner";
 import { runJobs } from "./jobs";
 
@@ -76,7 +77,7 @@ async function page(path: string, gate = "") {
 <title>${esc(full)}</title><meta name="description" content="${esc(desc)}">${gate ? `<meta name="owner-gate" content="${gate}">` : `<link rel="canonical" href="${esc(APP_URL + path)}">`}
 <meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">${gate ? "" : `<meta property="og:url" content="${esc(APP_URL + path)}">`}
 <meta name="theme-color" content="#0a0a0b">${priv || status === 404 ? '<meta name="robots" content="noindex">' : ""}
-<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/main.css">${ld}</head>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0a0a0a"><link rel="stylesheet" href="/assets/main.css">${ld}</head>
 <body><div id="root">${body || `<h1>${esc(title)}</h1><p>${esc(desc)}</p>`}</div><script type="module" src="/assets/main.js"></script></body></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": gate ? "no-store" : "no-cache", ...(gate ? { "referrer-policy": "no-referrer" } : {}) } });
 }

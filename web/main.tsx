@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, Session, Link, go, here, useLoad, Loading, type Me } from "./ui";
+import { api, Session, Link, go, here, useLoad, Loading, CurrencyPicker, getCurrency, type Me } from "./ui";
 import { Browse, Listing, Owners, Owner } from "./market";
 import { Home, Prose, ContactPage, Login, Register, Verify, Forgot, Reset, Membership } from "./pages";
 import { Dashboard, Messages } from "./account";
@@ -8,6 +8,7 @@ import { Admin } from "./admin";
 import { OwnerGate } from "./owner";
 import { GuidesIndex, GuidePage, Unsubscribe } from "./growth";
 import { landing } from "../shared/config";
+import { t, getLang, setLang, LANGS } from "./i18n";
 import "./styles.css";
 
 const NAV: [string, string][] = [["/minerals", "Minerals"], ["/mines", "Mines for Sale"], ["/investments", "Investments"], ["/owners", "Mine Owners"], ["/guides", "Guides"], ["/pricing", "Pricing"]];
@@ -21,6 +22,7 @@ function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [menu, setMenu] = useState(false);
   const [tick, setTick] = useState(0);
+  const [, setCur] = useState(0);
   const content = useLoad("/content");
   const refresh = useCallback(async () => setMe(await api("/me").catch(() => ({ user: null }))), []);
   useEffect(() => { refresh(); const on = () => { setLoc(here().pathname + here().search); setMenu(false); }; addEventListener("popstate", on); addEventListener("preview-role", () => refresh()); return () => removeEventListener("popstate", on); }, []);
@@ -66,22 +68,27 @@ function App() {
       <Link to="/" className="brand"><img src="/favicon.svg" alt="" />ONM<span>CONNECT</span></Link>
       <button className="burger" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰</button>
       <nav className={menu ? "open" : ""}>
-        {NAV.map(([to, label]) => <Link key={to} to={to} aria-current={path === to ? "page" : undefined}>{label}</Link>)}
+        {NAV.map(([to, label]) => <Link key={to} to={to} aria-current={path === to ? "page" : undefined}>{t(label)}</Link>)}
+        <CurrencyPicker onChange={() => setCur((n) => n + 1)} />
+        <select className="cur" aria-label="Language" value={getLang()} onChange={(e) => { setLang(e.target.value); setCur((n) => n + 1); }}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         {user ? <>
-          {panel && <Link to={panel}>Admin</Link>}
-          <Link to="/messages">Messages{me?.unread ? <em>{me.unread}</em> : null}</Link>
-          <Link to="/dashboard" className="btn gold">Dashboard</Link>
-          <button className="link" onClick={async () => { await api("/logout", {}); await refresh(); go("/"); }}>Sign out</button>
-        </> : <><Link to="/login">Sign in</Link><Link to="/register" className="btn gold">Join free</Link></>}
+          {panel && <Link to={panel}>{t("Admin")}</Link>}
+          <Link to="/messages">{t("Messages")}{me?.unread ? <em>{me.unread}</em> : null}</Link>
+          <Link to="/dashboard" className="btn gold">{t("Dashboard")}</Link>
+          <button className="link" onClick={async () => { await api("/logout", {}); await refresh(); go("/"); }}>{t("Sign out")}</button>
+        </> : <><Link to="/login">{t("Sign in")}</Link><Link to="/register" className="btn gold">{t("Join free")}</Link></>}
       </nav>
     </div></header>
-    <main>{page}</main>
+    <main key={getCurrency() + getLang()}>{page}</main>
     <footer><div className="wrap">
-      <div><div className="brand">ONM<span>CONNECT</span></div><p className="muted">The world of mining, connected.</p></div>
-      <div>{NAV.map(([to, l]) => <Link key={to} to={to}>{l}</Link>)}</div>
-      <div><Link to="/about">About ONMCONNECT</Link><Link to="/contact">Contact Us</Link><Link to="/help">Help Centre</Link><Link to="/terms">Terms and Conditions</Link><Link to="/privacy">Privacy Policy</Link></div>
+      <div><div className="brand">ONM<span>CONNECT</span></div><p className="muted">{t("The world of mining, connected.")}</p></div>
+      <div>{NAV.map(([to, l]) => <Link key={to} to={to}>{t(l)}</Link>)}</div>
+      <div><Link to="/about">{t("About ONMCONNECT")}</Link><Link to="/contact">{t("Contact Us")}</Link><Link to="/help">{t("Help Centre")}</Link><Link to="/terms">{t("Terms and Conditions")}</Link><Link to="/privacy">{t("Privacy Policy")}</Link></div>
+      {(content.data?.contact_email || content.data?.contact_phone || content.data?.contact_address) && <p className="muted small">{[content.data.contact_address, content.data.contact_phone, content.data.contact_email].filter(Boolean).join(" · ")}</p>}
       <p className="muted small">ONMCONNECT introduces members to one another and is not a party to their transactions. Do your own due diligence. © {new Date().getFullYear()}</p>
     </div></footer>
+  {content.data?.contact_whatsapp && <a className="wa-float" target="_blank" rel="noopener" href={`https://wa.me/${content.data.contact_whatsapp}`} aria-label={t("Chat on WhatsApp")}>💬 <span>{t("Chat on WhatsApp")}</span></a>}
   </Session.Provider>;
 }
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
 createRoot(document.getElementById("root")!).render(<App />);
