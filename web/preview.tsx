@@ -13,6 +13,8 @@ const listings = [
   L("l2", "mineral", "Lithium spodumene", "Lithium", "Zimbabwe", "Midlands", { quantity: 3000, unit: "tonnes", grade: 6, grade_unit: "%", details: m }),
   L("l3", "mineral", "Copper concentrate", "Copper", "Zambia", "Copperbelt", { quantity: 1200, unit: "tonnes", price: 2100, price_unit: "tonne", grade: 28, grade_unit: "%", details: m }),
   L("l4", "mine", "Northern Copper Project", "Copper", "Namibia", "Tsumeb", { price: 4500000, op_status: "Under development", licence_verified: true, details: { ownership: "Sample", licence_number: "SAMPLE-1", licence_authority: "Sample authority", licence_expiry: "2031-06-30", reserves: "Sample estimate only", capacity: "Sample", infrastructure: "Sample", seller_contact: "sample@example.com" } }),
+  L("l6", "equipment", "Excavator 336 (sample)", "Excavators", "South Africa", "Johannesburg", { price: 185000, quantity: 2, op_status: "Used: good", details: { brand: "Sample make", model: "336", year: 2019, offer: "For sale", delivery: "Inspect in Johannesburg" } }),
+  L("l7", "logistics", "Bulk haulage Copperbelt to Durban (sample)", "Road haulage (bulk minerals)", "Zambia", "Kitwe", { price: 95, price_unit: "tonne", details: { coverage: "Zambia, Zimbabwe, South Africa", capacity: "40 trucks", operator_licence: "SAMPLE-1" } }),
   L("l5", "opportunity", "Manganese expansion", "Manganese", "Namibia", "Otjozondjupa", { price: 750000, op_status: "Producing", opportunity_type: "Mine expansion", details: { opportunity_type: "Mine expansion", offer: "Sample", use_of_funds: "Sample" } }),
 ];
 const owner = { id: "o1", name: seller.seller, account_type: "mine_owner", country: "South Africa", bio: "A fictional company used in this preview.", owner_verified: false, company_verified: true };
@@ -34,7 +36,7 @@ function answer(method: string, path: string, q: URLSearchParams, body: any): an
   if (path === "/login" || path === "/register") { role = body?.account_type === "investor" ? "investor" : "seller"; return { ok: true }; }
   if (path === "/logout") { role = "visitor"; return { ok: true }; }
   if (path === "/content") return {};
-  if (path === "/home") return { mineral: kind("mineral"), mine: kind("mine"), opportunity: kind("opportunity"), companies: [owner] };
+  if (path === "/home") return { mineral: kind("mineral"), mine: kind("mine"), opportunity: kind("opportunity"), equipment: kind("equipment"), logistics: kind("logistics"), companies: [owner] };
   if (path === "/listings" && method === "GET") {
     const has = (l: any) => `${l.title} ${l.category} ${l.location}`.toLowerCase().includes((q.get("q") || "").toLowerCase());
     const eq = (l: any, k: string, f = k) => !q.get(k) || l[f] === q.get(k);

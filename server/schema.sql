@@ -3,7 +3,7 @@ create table if not exists users (
   id uuid primary key default gen_random_uuid(),
   email text not null, password_hash text not null,
   full_name text not null, company text, phone text not null, country text not null,
-  account_type text not null check (account_type in ('mine_owner','mineral_supplier','investor','mineral_buyer','mining_company')),
+  account_type text not null check (account_type in ('mine_owner','mineral_supplier','investor','mineral_buyer','mining_company','equipment_provider')),
   website text, bio text,
   role text not null default 'user' check (role in ('user','admin')),
   email_verified boolean not null default false,
@@ -23,7 +23,7 @@ create table if not exists tokens (token_hash text primary key, user_id uuid not
 create table if not exists listings (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references users on delete cascade,
-  kind text not null check (kind in ('mineral','mine','opportunity')),
+  kind text not null check (kind in ('mineral','mine','opportunity','equipment','logistics')),
   title text not null, category text not null, country text not null, location text not null,
   price numeric check (price >= 0), price_unit text, quantity numeric check (quantity >= 0), unit text,
   grade numeric check (grade >= 0), grade_unit text, op_status text, description text not null,
@@ -130,7 +130,7 @@ create table if not exists referrals (
 create index if not exists referrals_referrer on referrals (referrer);
 create table if not exists saved_searches (
   id uuid primary key default gen_random_uuid(), user_id uuid not null references users on delete cascade,
-  kind text not null check (kind in ('mineral','mine','opportunity')), params jsonb not null, label text not null,
+  kind text not null, params jsonb not null, label text not null,
   last_checked timestamptz not null default now(), created_at timestamptz not null default now()
 );
 create index if not exists saved_searches_user on saved_searches (user_id);
@@ -159,3 +159,10 @@ create table if not exists reviews (
 );
 create index if not exists reviews_reviewee on reviews (reviewee);
 alter table reviews enable row level security;
+
+-- Mining equipment and logistics sections: widen the allowed values on databases created earlier
+alter table users drop constraint if exists users_account_type_check;
+alter table users add constraint users_account_type_check check (account_type in ('mine_owner','mineral_supplier','investor','mineral_buyer','mining_company','equipment_provider'));
+alter table listings drop constraint if exists listings_kind_check;
+alter table listings add constraint listings_kind_check check (kind in ('mineral','mine','opportunity','equipment','logistics'));
+alter table saved_searches drop constraint if exists saved_searches_kind_check;

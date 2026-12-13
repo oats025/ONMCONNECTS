@@ -29,6 +29,7 @@ export function HowItWorks() {
 const WHO: Record<string, string> = {
   mine_owner: "Show your mine to buyers and investors who are looking right now.", mineral_supplier: "Reach buyers with listings that show quantity, grade and documents.",
   mining_company: "Present your company and projects, with verified documents behind them.", investor: "Find mines and projects that match your appetite and talk to the owners.",
+  equipment_provider: "Sell machinery and offer haulage, freight or customs services to mines and traders.",
   mineral_buyer: "Compare supply by mineral, country and grade, then contact sellers directly.",
 };
 export function WhoFor() {

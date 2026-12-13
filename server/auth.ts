@@ -55,7 +55,7 @@ route("POST", "/api/register", async (c) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "Enter a valid email address");
   if (!(b.account_type in ACCOUNT_TYPES)) fail(400, "Choose an account type");
   const p = profileFields(b);
-  if (["mineral_supplier", "mining_company"].includes(b.account_type) && !p.company) fail(400, "Company name is required for this account type");
+  if (["mineral_supplier", "mining_company", "equipment_provider"].includes(b.account_type) && !p.company) fail(400, "Company name is required for this account type");
   if (!b.accept_terms) fail(400, "Please accept the Terms and Privacy Policy");
   const hash = await Bun.password.hash(password(b.password));
   if ((await sql`select 1 from users where lower(email) = ${email}`).length) fail(409, "An account with this email already exists");

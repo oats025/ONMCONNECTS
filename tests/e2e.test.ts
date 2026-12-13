@@ -428,3 +428,24 @@ test("two-step sign-in, reviews, broadcast and document expiry", async () => {
   expect((await sql`select licence_verified from listings where id = ${lid}`)[0].licence_verified).toBe(false);
   expect((await req(b, "GET", "/api/me")).data.notifications.some((n: any) => /expired/.test(n.body))).toBe(true);
 });
+
+test("equipment and logistics sections", async () => {
+  const prov = await join("fleet@example.com", "equipment_provider", true, { company: "Fleet Ltd" });
+  expect((await req(prov, "GET", "/api/me")).data.user.account_type).toBe("equipment_provider");
+  const equip = { kind: "equipment", title: "Excavator 336", category: "Excavators", country: "South Africa", location: "Johannesburg", op_status: "Used: good",
+    brand: "Cat", model: "336", year: 2019, quantity: 2, price: 185000, offer: "For sale", delivery: "Inspect in Johannesburg", description: "Well kept, full service history" };
+  expect((await req(prov, "POST", "/api/listings", { ...equip, category: "Gold" })).status).toBe(400); // must be an equipment category
+  const e = await req(prov, "POST", "/api/listings", equip); expect(e.status).toBe(201);
+  const lg = await req(prov, "POST", "/api/listings", { kind: "logistics", title: "Bulk haulage to Durban", category: "Road haulage (bulk minerals)", country: "Zambia", location: "Kitwe",
+    coverage: "Zambia, Zimbabwe, South Africa", capacity: "40 trucks", price: 95, price_unit: "tonne", operator_licence: "OP-1", description: "Insured and tracked" });
+  expect(lg.status).toBe(201);
+  await sql`update listings set status = 'approved', approved_at = now() where id in (${e.data.id}, ${lg.data.id})`;
+  const se = await req(null, "GET", "/api/listings?kind=equipment&category=Excavators"); expect(se.data.items.map((x: any) => x.title)).toEqual(["Excavator 336"]);
+  expect((await req(null, "GET", "/api/listings?kind=logistics")).data.total).toBe(1);
+  expect((await req(null, "GET", "/api/listings?kind=equipment&category=Drilling%20rigs")).data.total).toBe(0);
+  const home = (await req(null, "GET", "/api/home")).data; expect(home.equipment.length).toBe(1); expect(home.logistics.length).toBe(1);
+  expect((await req(null, "GET", "/equipment")).status).toBe(200); expect((await req(null, "GET", "/logistics")).status).toBe(200);
+  const buyer = await join("eqbuyer@example.com", "mineral_buyer");
+  expect((await req(buyer, "POST", "/api/listings", equip)).status).toBe(403); // buyers cannot publish
+  expect((await req(buyer, "POST", "/api/searches", { kind: "equipment", params: { category: "Excavators" } })).status).toBe(200);
+});

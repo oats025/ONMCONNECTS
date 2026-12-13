@@ -3,12 +3,14 @@ import { Reviews } from "./extras";
 import { api, upload, useLoad, useSession, go, here, href, Link, Card, Gem, Badges, Form, Input, Err, Note, Loading, Empty, money, Share, date, COUNTRIES, ACCOUNT_TYPES } from "./ui";
 import { SaveSearch, Explore } from "./growth";
 import { type Landing } from "../shared/config";
-import { FIELDS, KINDS, MINERALS, OP_STATUS, OPPORTUNITY_TYPES, DOC_PURPOSES, type Kind } from "../shared/config";
+import { FIELDS, KINDS, CATEGORIES, EQUIPMENT_CONDITION, MINERALS, OP_STATUS, OPPORTUNITY_TYPES, DOC_PURPOSES, type Kind } from "../shared/config";
 
 const INTRO: Record<Kind, string> = {
   mineral: "Produce listed directly by mine owners and mineral suppliers.",
   mine: "Mining operations available for acquisition or investment.",
   opportunity: "Projects, partnerships and expansions looking for capital.",
+  equipment: "Machinery, vehicles, spare parts and plant for mines, from verified sellers.",
+  logistics: "Haulage, freight, customs clearance, warehousing and inspection services for minerals and equipment.",
 };
 
 const Select = ({ name, label, options, value }: { name: string; label: string; options: string[]; value: string }) =>
@@ -31,9 +33,10 @@ export function Browse({ kind, place }: { kind: Kind; place?: Landing }) {
         apply(new URLSearchParams([...new FormData(e.currentTarget).entries()].filter(([, v]) => v) as [string, string][]));
       }}>
         <label><span>Search</span><input name="q" defaultValue={q("q")} placeholder="Keyword or location" /></label>
-        <Select name="category" label="Mineral" options={MINERALS} value={q("category")} />
+        <Select name="category" label={kind === "equipment" ? "Equipment type" : kind === "logistics" ? "Service type" : "Mineral"} options={CATEGORIES[kind] ?? MINERALS} value={q("category")} />
         <Select name="country" label="Country" options={COUNTRIES} value={q("country")} />
-        {kind !== "mineral" && <Select name="op_status" label={kind === "mine" ? "Operational status" : "Project stage"} options={OP_STATUS} value={q("op_status")} />}
+        {kind === "equipment" ? <Select name="op_status" label="Condition" options={EQUIPMENT_CONDITION} value={q("op_status")} />
+          : (kind === "mine" || kind === "opportunity") && <Select name="op_status" label={kind === "mine" ? "Operational status" : "Project stage"} options={OP_STATUS} value={q("op_status")} />}
         {kind === "opportunity" && <Select name="type" label="Opportunity type" options={OPPORTUNITY_TYPES} value={q("type")} />}
         <label><span>Min price (US$)</span><input name="min_price" type="number" min="0" defaultValue={q("min_price")} /></label>
         <label><span>Max price (US$)</span><input name="max_price" type="number" min="0" defaultValue={q("max_price")} /></label>
@@ -81,7 +84,7 @@ export function Contact({ target, title }: { target: { listing_id?: string; user
     <Link className="btn gold" to={me.user ? "/dashboard?tab=membership" : "/register"}>{me.user ? "Activate membership" : "Start 7-day free trial"}</Link>
   </div>;
   if (!open) return <div className="row">
-    <button className="btn gold" onClick={() => set(`Hello, I am interested in "${title}". `)}>Contact Mine Owner</button>
+    <button className="btn gold" onClick={() => set(`Hello, I am interested in "${title}". `)}>Contact Seller</button>
     <button className="btn" onClick={() => set(`Please send me more information about "${title}": `)}>Request More Information</button>
   </div>;
   return <Form submit="Send private message" onSubmit={async (v) => { const r = await api("/conversations", { ...target, body: v.body }); go("/messages?c=" + r.id); }}>
@@ -124,8 +127,8 @@ export function Listing({ id }: { id: string }) {
       </div>
       <aside>
         <div className="panel">
-          <p className="eyebrow">{kind === "mine" ? "Asking price" : kind === "opportunity" ? "Investment sought" : "Price"}</p>
-          <p className="big">{money(l.price, kind === "mineral" ? l.price_unit : undefined)}</p>
+          <p className="eyebrow">{kind === "mine" ? "Asking price" : kind === "opportunity" ? "Investment sought" : kind === "logistics" ? "Starting price" : kind === "equipment" ? "Price per unit" : "Price"}</p>
+          <p className="big">{kind === "logistics" && l.price == null ? "Quote on request" : money(l.price, kind === "mineral" || kind === "logistics" ? l.price_unit : undefined)}</p>
           <Share title={l.title} />
           {l.is_owner ? <Link className="btn gold" to={`/dashboard?tab=edit&id=${l.id}`}>Edit listing</Link> : <>
             <Contact target={{ listing_id: l.id }} title={l.title} />

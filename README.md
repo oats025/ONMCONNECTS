@@ -46,6 +46,9 @@ cancellation with every gateway you switch on, and check an email arrives.
 - **Saved-search alerts**: members save a search from any browse page; a daily job emails new matches (needs RESEND_API_KEY). One-tap unsubscribe.
 - **Guides and FAQ**: /guides and the home-page FAQ (FAQPage markup). Edit text in shared/guides.ts.
 
+## Equipment and logistics
+Two extra sections, `/equipment` (machinery, vehicles, spare parts) and `/logistics` (haulage, freight, customs, warehousing, inspection). They use the same US$50 a month membership as everything else. A sixth account type, "Equipment & Logistics Provider", can publish them; mine owners, suppliers and mining companies can too. Categories and fields are in shared/config.ts.
+
 ## More features
 - **Currency choice**: visitors view prices in about 30 currencies (indicative; billing is always US$). Update rates in `CURRENCIES` in shared/config.ts now and then.
 - **Languages**: menus and buttons in English, French and Portuguese (web/i18n.ts). Listings and guides stay in their written language.

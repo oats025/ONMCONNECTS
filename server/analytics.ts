@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { route, sql, requireAdmin, limit } from "./lib";
 
-const PAGES = new Set(["/", "/about", "/minerals", "/mines", "/investments", "/owners", "/pricing", "/contact", "/help", "/terms", "/privacy", "/login", "/register", "/listing"]);
+const PAGES = new Set(["/", "/about", "/minerals", "/mines", "/investments", "/equipment", "/logistics", "/owners", "/pricing", "/contact", "/help", "/terms", "/privacy", "/login", "/register", "/listing"]);
 const BOT = /bot|crawl|spider|preview|headless|curl|wget|monitor/i;
 
 route("POST", "/api/visit", async (c) => {

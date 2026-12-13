@@ -131,8 +131,8 @@ export function Card({ l }: { l: any }) {
     <div className="card-body">
       <p className="eyebrow">{l.opportunity_type || l.category} · {l.country}</p>
       <h3>{l.title}</h3>
-      <p className="price">{l.kind === "opportunity" ? (l.price == null ? "Terms to be discussed" : "Seeking " + money(l.price)) : money(l.price, l.price_unit)}</p>
-      <p className="muted">{l.kind === "mineral" ? `${Number(l.quantity).toLocaleString()} ${l.unit} · grade ${l.grade} ${l.grade_unit}` : `${l.op_status} · ${l.location}`}</p>
+      <p className="price">{l.kind === "opportunity" ? (l.price == null ? "Terms to be discussed" : "Seeking " + money(l.price)) : l.kind === "logistics" ? (l.price == null ? "Quote on request" : "From " + money(l.price, l.price_unit)) : money(l.price, l.price_unit)}</p>
+      <p className="muted">{l.kind === "mineral" ? `${Number(l.quantity).toLocaleString()} ${l.unit} · grade ${l.grade} ${l.grade_unit}` : l.kind === "logistics" ? l.location : l.kind === "equipment" ? `${l.op_status} · ${Number(l.quantity).toLocaleString()} unit(s) · ${l.location}` : `${l.op_status} · ${l.location}`}</p>
       <p className="muted small">{l.seller}</p>
       <Badges x={l} />
     </div>

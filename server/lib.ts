@@ -66,7 +66,7 @@ export async function flushEmails() {
   if (flushing) return;
   flushing = true;
   try {
-    const rows = await sql`select * from emails where sent_at is null and attempts < 5 order by created_at limit 20`;
+    const rows = await sql`select * from emails where sent_at is null and attempts < 5 order by created_at limit 500`;
     for (const m of rows) {
       if (!env.RESEND_API_KEY) {
         if (!PROD) console.log(`\n--- email to ${m.to_addr}: ${m.subject}\n${m.body}\n---`);

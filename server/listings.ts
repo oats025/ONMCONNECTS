@@ -56,7 +56,7 @@ route("GET", "/api/home", async () => {
     where l.kind = ${kind} and ${visible()} order by l.featured desc, l.created_at desc limit 3`;
   const companies = await sql`select id, coalesce(company, full_name) as name, country, logo_file from users
     where company_verified and listed and not suspended order by created_at desc limit 8`;
-  return { mineral: await top("mineral"), mine: await top("mine"), opportunity: await top("opportunity"), companies };
+  return { mineral: await top("mineral"), mine: await top("mine"), opportunity: await top("opportunity"), equipment: await top("equipment"), logistics: await top("logistics"), companies };
 });
 
 route("GET", "/api/listings/:id", async (c) => {
@@ -99,7 +99,7 @@ function clean(kind: Kind, body: any) {
 
 route("POST", "/api/listings", async (c) => {
   const u = requireMember(c.user);
-  if (!SELLER_TYPES.includes(u.account_type) && u.role !== "admin") fail(403, "Only mine owners, suppliers and mining companies can publish listings");
+  if (!SELLER_TYPES.includes(u.account_type) && u.role !== "admin") fail(403, "Only mine owners, suppliers, mining companies and equipment or logistics providers can publish listings");
   limit("create:" + u.id, 20, 3600);
   const b = await c.body();
   if (!(b.kind in KINDS)) fail(400, "Unknown listing type");
@@ -152,7 +152,7 @@ route("POST", "/api/saved/:id", async (c) => {
 
 route("GET", "/api/owners", async (c) => {
   const q = c.url.searchParams, s = q.get("q")?.slice(0, 80);
-  let where = sql`listed and email_verified and not suspended and role = 'user' and account_type in ('mine_owner','mineral_supplier','mining_company')`;
+  let where = sql`listed and email_verified and not suspended and role = 'user' and account_type in ('mine_owner','mineral_supplier','mining_company','equipment_provider')`;
   if (q.get("country")) where = sql`${where} and country = ${q.get("country")}`;
   if (s) where = sql`${where} and (coalesce(company,'') ilike ${"%" + s + "%"} or full_name ilike ${"%" + s + "%"})`;
   if (q.get("verified")) where = sql`${where} and (owner_verified or company_verified)`;

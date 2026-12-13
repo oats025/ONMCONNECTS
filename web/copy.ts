@@ -3,7 +3,7 @@ export const DEFAULTS = {
 about: `ONMCONNECT is a marketplace and networking platform for the mining industry. It connects mine owners, mineral producers, mining companies, investors, buyers and entrepreneurs.
 
 ## What you can do
-List mineral produce, advertise mines for sale, present projects that need capital, and talk to other members privately.
+List mineral produce, advertise mines for sale, present projects that need capital, sell mining machinery and equipment, offer logistics and transport services, and talk to other members privately.
 
 ## Where we start
 Africa first, then the rest of the world.

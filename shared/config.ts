@@ -8,8 +8,9 @@ export const ACCOUNT_TYPES = {
   investor: "Investor",
   mineral_buyer: "Mineral Buyer",
   mining_company: "Mining Company",
+  equipment_provider: "Equipment & Logistics Provider",
 } as const;
-export const SELLER_TYPES = ["mine_owner", "mineral_supplier", "mining_company"];
+export const SELLER_TYPES = ["mine_owner", "mineral_supplier", "mining_company", "equipment_provider"];
 
 export const MINERALS = ["Gold","Diamonds","Copper","Platinum","Lithium","Nickel","Cobalt","Chrome",
   "Manganese","Iron Ore","Coal","Tantalum","Rare Earth Minerals","Other minerals"];
@@ -21,11 +22,18 @@ export const OP_STATUS = ["Producing","Care and maintenance","Under development"
 export const OPPORTUNITY_TYPES = ["Project seeking investment","Joint venture","Equity partnership","Mine expansion",
   "Exploration project","Equipment financing","New mining operation"];
 
-export type Kind = "mineral" | "mine" | "opportunity";
+export const EQUIPMENT_CATEGORIES = ["Excavators","Loaders and dozers","Haul trucks and dump trucks","Drilling rigs","Crushers and screens","Processing plant and mills","Generators and power","Pumps and water equipment","Conveyors","Safety and rescue equipment","Spare parts and tyres","Other equipment"];
+export const EQUIPMENT_CONDITION = ["New","Used: excellent","Used: good","Used: needs repair","Refurbished"];
+export const LOGISTICS_SERVICES = ["Road haulage (bulk minerals)","Container transport","Rail freight","Sea freight and port handling","Air freight","Customs clearance and export permits","Warehousing and storage","Heavy equipment transport","Security escort","Sampling and inspection","Other logistics"];
+export const CATEGORIES: Record<string, string[]> = { equipment: EQUIPMENT_CATEGORIES, logistics: LOGISTICS_SERVICES };
+
+export type Kind = "mineral" | "mine" | "opportunity" | "equipment" | "logistics";
 export const KINDS: Record<Kind, { label: string; plural: string; path: string }> = {
   mineral: { label: "Mineral listing", plural: "Mineral Marketplace", path: "/minerals" },
   mine: { label: "Mine for sale", plural: "Mines for Sale", path: "/mines" },
   opportunity: { label: "Investment opportunity", plural: "Investment Opportunities", path: "/investments" },
+  equipment: { label: "Equipment listing", plural: "Mining Equipment and Machinery", path: "/equipment" },
+  logistics: { label: "Logistics service", plural: "Mining Logistics", path: "/logistics" },
 };
 
 export type Field = {
@@ -81,15 +89,42 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "use_of_funds", label: "Use of funds", type: "textarea", required: true },
     { key: "description", label: "Project description", type: "textarea", required: true, column: true },
   ],
+  equipment: [
+    { key: "title", label: "Equipment name (e.g. Caterpillar 336 excavator)", type: "text", required: true, column: true },
+    { key: "category", label: "Equipment category", type: "select", options: EQUIPMENT_CATEGORIES, required: true, column: true },
+    ...common,
+    { key: "op_status", label: "Condition", type: "select", options: EQUIPMENT_CONDITION, required: true, column: true },
+    { key: "brand", label: "Make / manufacturer", type: "text", required: true },
+    { key: "model", label: "Model", type: "text", required: true },
+    { key: "year", label: "Year of manufacture", type: "number" },
+    { key: "hours", label: "Hours or kilometres used", type: "text" },
+    { key: "quantity", label: "Number of units available", type: "number", required: true, column: true },
+    { key: "price", label: "Price per unit in USD (blank = price on application)", type: "number", column: true },
+    { key: "offer", label: "Offer", type: "select", options: ["For sale","For hire or lease","For sale or hire"], required: true },
+    { key: "delivery", label: "Where it can be inspected and delivered", type: "text", required: true },
+    { key: "description", label: "Description, specifications and service history", type: "textarea", required: true, column: true },
+  ],
+  logistics: [
+    { key: "title", label: "Service name (e.g. Bulk copper haulage Lusaka to Dar es Salaam)", type: "text", required: true, column: true },
+    { key: "category", label: "Service type", type: "select", options: LOGISTICS_SERVICES, required: true, column: true },
+    ...common,
+    { key: "coverage", label: "Routes, ports and countries you cover", type: "textarea", required: true },
+    { key: "capacity", label: "Fleet or capacity (e.g. 40 trucks, 1,200 tonnes a week)", type: "text", required: true },
+    { key: "price", label: "Starting price in USD (blank = quote on request)", type: "number", column: true },
+    { key: "price_unit", label: "Price is per", type: "select", options: ["tonne","km","container","shipment","month","day"], column: true },
+    { key: "operator_licence", label: "Operator or transport licence number", type: "text", required: true, members: true },
+    { key: "description", label: "About the service (insurance, tracking, experience)", type: "textarea", required: true, column: true },
+  ],
 };
 
 export const DOC_PURPOSES: Record<string, { label: string; access: "public" | "members" | "admin"; kinds: Kind[] }> = {
-  photo: { label: "Photograph", access: "public", kinds: ["mineral","mine","opportunity"] },
-  video: { label: "Video (MP4)", access: "public", kinds: ["mine","opportunity"] },
+  photo: { label: "Photograph", access: "public", kinds: ["mineral","mine","opportunity","equipment","logistics"] },
+  video: { label: "Video (MP4)", access: "public", kinds: ["mine","opportunity","equipment"] },
+  spec: { label: "Specification sheet, inspection or service report", access: "members", kinds: ["equipment","logistics"] },
   assay: { label: "Laboratory report / assay certificate", access: "members", kinds: ["mineral","mine"] },
   geological: { label: "Geological report", access: "members", kinds: ["mine","opportunity"] },
   environmental: { label: "Environmental compliance document", access: "members", kinds: ["mine","opportunity"] },
-  licence: { label: "Mining licence (seen only by ONMCONNECT reviewers)", access: "admin", kinds: ["mine","mineral","opportunity"] },
+  licence: { label: "Mining or operator licence (seen only by ONMCONNECT reviewers)", access: "admin", kinds: ["mine","mineral","opportunity","logistics"] },
 };
 
 // ---- Search-friendly pages: /minerals/copper/zambia, /mines-for-sale/zambia, /investments/zambia

@@ -12,7 +12,7 @@ export function Membership() {
     <h2>ONE MEMBERSHIP. GLOBAL MINING OPPORTUNITIES.</h2>
     <p className="trial-days">{TRIAL_DAYS} DAYS FREE TRIAL</p>
     <p className="then">Then ${PRICE_USD} USD per month.</p>
-    <ul><li>List minerals, mines and investment opportunities</li><li>Message mine owners and investors privately</li><li>See contact details, assay certificates and reports</li><li>No card needed for the trial. Cancel any time.</li></ul>
+    <ul><li>List minerals, mines, investment opportunities, mining equipment and logistics services</li><li>Message mine owners and investors privately</li><li>See contact details, assay certificates and reports</li><li>No card needed for the trial. Cancel any time.</li></ul>
     <Link className="btn gold" to={me.user ? "/dashboard?tab=membership" : "/register"}>{me.user ? "Manage membership" : "Join ONMCONNECT"}</Link>
     {ways?.length > 0 && <><h3 className="ways-title">Ways to pay</h3>
       <div className="ways">{ways.map((p: any) => <div key={p.id}><b>{p.label}</b><span>{p.methods}</span></div>)}</div></>}
@@ -40,6 +40,8 @@ export function Home() {
     <Row title="Featured mineral listings" items={data?.mineral} to="/minerals" empty="No mineral listings yet." />
     <Row title="Recently listed mines" items={data?.mine} to="/mines" empty="No mines listed yet." />
     <Explore />
+    <Row title="Mining equipment and machinery" items={data?.equipment} to="/equipment" empty="No equipment listed yet." />
+    <Row title="Logistics and transport services" items={data?.logistics} to="/logistics" empty="No logistics services listed yet." />
     <Row title="Investment opportunities" items={data?.opportunity} to="/investments" empty="No opportunities published yet." />
     <WhoFor />
     <Trust />

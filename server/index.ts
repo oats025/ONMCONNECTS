@@ -28,6 +28,8 @@ const PAGES: Record<string, [string, string]> = {
   "/about": ["About ONMCONNECT", "A mining marketplace and investment network starting in Africa."],
   "/minerals": ["Mineral Marketplace", "Gold, diamonds, copper, lithium, chrome and more from mine owners and suppliers."],
   "/mines": ["Mines for Sale", "Mining operations available for acquisition or investment."],
+  "/equipment": ["Mining Equipment and Machinery for Sale", "Excavators, trucks, drilling rigs, crushers and spare parts from verified sellers."],
+  "/logistics": ["Mining Logistics and Transport", "Haulage, freight, customs clearance, warehousing and inspection for minerals and equipment."],
   "/investments": ["Mining Investment Opportunities", "Joint ventures, equity partnerships, exploration and expansion projects."],
   "/owners": ["Find Mine Owners", "Directory of mine owners, suppliers and mining companies."],
   "/pricing": ["Membership and Pricing", "7 days free, then US$50 per month."],
