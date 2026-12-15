@@ -1,5 +1,5 @@
 import { route, sql, fail, requireUser, env, sendEmail, notify, membership, limit, token, text, APP_URL } from "./lib";
-import { PRICE_USD } from "../shared/config";
+import { PRICE_USD, bundle } from "../shared/config";
 import { settle, call, back, hmac, equal, base, CENTS, type Provider } from "./billing-core";
 import { gateways } from "./gateways";
 export { settle, hmac };
@@ -18,9 +18,18 @@ const stripe = (path: string, params?: Record<string, string>, method = "POST") 
   });
 const Stripe: Provider = {
   keys: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-  label: "Bank card (Stripe)", methods: "Visa, Mastercard, Amex, Apple Pay, Google Pay", recurring: () => true,
+  label: "Bank card (Stripe)", methods: "Visa, Mastercard, Amex, Apple Pay, Google Pay", recurring: () => true, bundles: true,
   enabled: () => !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET),
-  async checkout(u) {
+  async checkout(u, months = 1) {
+    if (months > 1) { // a prepaid bundle: one payment, no automatic renewal
+      const b = bundle(months)!;
+      return { url: (await stripe("/v1/checkout/sessions", {
+        mode: "payment", customer_email: u.email, client_reference_id: u.id, "metadata[months]": String(b.months), "metadata[user_id]": u.id,
+        success_url: back("stripe") + "&status=success", cancel_url: back("stripe") + "&status=cancelled",
+        "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": String(b.usd * 100),
+        "line_items[0][price_data][product_data][name]": `ONMCONNECT Membership, ${b.months} months`,
+      })).url };
+    }
     const p: Record<string, string> = {
       mode: "subscription", customer_email: u.email, client_reference_id: u.id,
       success_url: back("stripe") + "&status=success", cancel_url: back("stripe") + "&status=cancelled",
@@ -40,6 +49,8 @@ const Stripe: Provider = {
     const good = hmac("sha256", env.STRIPE_WEBHOOK_SECRET!, `${t}.${raw}`);
     if (!parts.some((x) => x[0] === "v1" && equal(x[1] ?? "", good)) || Math.abs(Date.now() / 1000 - Number(t)) > 300) fail(400, "Bad signature");
     const e = JSON.parse(raw), o = e.data.object;
+    if (e.type === "checkout.session.completed" && o.mode === "payment" && o.payment_status === "paid" && o.client_reference_id)
+      await settle(o.client_reference_id, "stripe", o.id, o.amount_total, o.currency, Number(o.metadata?.months || 1));
     if (e.type === "checkout.session.completed" && o.subscription) await setSub(o.client_reference_id, "stripe", o.subscription, "active");
     if (e.type === "invoice.paid" || e.type === "invoice.payment_failed") {
       const details = o.parent?.subscription_details ?? o.subscription_details;
@@ -66,20 +77,22 @@ export async function dpoConfirm(ref: string) {
   if (!p) return false;
   const r = await dpoCall(`<Request>verifyToken</Request><TransactionToken>${xml(ref)}</TransactionToken>`);
   if (tag(r, "Result") !== "000") return false;
-  return settle(p.user_id, "dpo", ref, p.amount_cents);
+  return settle(p.user_id, "dpo", ref, p.amount_cents, "USD", p.months);
 }
 const Dpo: Provider = {
   keys: ["DPO_COMPANY_TOKEN", "DPO_SERVICE_TYPE"], poll: (ref) => dpoConfirm(ref),
-  label: "Bank card (DPO Pay)", methods: "Debit and credit cards across Africa", recurring: () => false,
+  label: "Bank card (DPO Pay)", methods: "Debit and credit cards across Africa", recurring: () => false, bundles: true,
   enabled: () => !!(env.DPO_COMPANY_TOKEN && env.DPO_SERVICE_TYPE),
-  async checkout(u) {
+  async checkout(u, months = 1) {
+    const b = bundle(months)!;
     const date = new Date().toISOString().slice(0, 16).replace("T", " ").replace(/-/g, "/");
-    const r = await dpoCall(`<Request>createToken</Request><Transaction><PaymentAmount>${PRICE_USD}.00</PaymentAmount><PaymentCurrency>USD</PaymentCurrency>
+    const r = await dpoCall(`<Request>createToken</Request><Transaction><PaymentAmount>${b.usd}.00</PaymentAmount><PaymentCurrency>USD</PaymentCurrency>
       <CompanyRef>${u.id}</CompanyRef><RedirectURL>${xml(back("dpo"))}</RedirectURL><BackURL>${xml(back("dpo"))}</BackURL><customerEmail>${xml(u.email)}</customerEmail></Transaction>
-      <Services><Service><ServiceType>${xml(env.DPO_SERVICE_TYPE!)}</ServiceType><ServiceDescription>ONMCONNECT Membership, 1 month</ServiceDescription><ServiceDate>${date}</ServiceDate></Service></Services>`);
+      <Services><Service><ServiceType>${xml(env.DPO_SERVICE_TYPE!)}</ServiceType><ServiceDescription>ONMCONNECT Membership, ${b.months} month${b.months > 1 ? "s" : ""}</ServiceDescription><ServiceDate>${date}</ServiceDate></Service></Services>`);
     const t = tag(r, "TransToken");
     if (tag(r, "Result") !== "000" || !t) fail(502, "DPO could not start the payment");
-    await sql`insert into payments (user_id, provider, provider_ref, amount_cents) values (${u.id}, 'dpo', ${t}, ${CENTS})`;
+    await sql`insert into payments (user_id, provider, provider_ref, amount_cents) values (${u.id}, 'dpo', ${t}, ${b.usd * 100})`;
+    await sql`update payments set months = ${b.months} where provider = 'dpo' and provider_ref = ${t}`;
     return { url: base("DPO_PAY_URL", "https://secure.3gdirectpay.com/payv2.php") + "?ID=" + encodeURIComponent(t), ref: t };
   },
   confirm: (ref) => dpoConfirm(ref),
@@ -128,7 +141,7 @@ export const providers: Record<string, Provider> = { stripe: Stripe, paypal: Pay
 const enabled = (id: string) => (providers[id]?.enabled() ? providers[id] : fail(400, "This payment method is not available"));
 
 route("GET", "/api/billing/providers", () =>
-  Object.entries(providers).filter(([, p]) => p.enabled()).map(([id, p]) => ({ id, label: p.label, methods: p.methods, recurring: p.recurring() })));
+  Object.entries(providers).filter(([, p]) => p.enabled()).map(([id, p]) => ({ id, label: p.label, methods: p.methods, recurring: p.recurring(), bundles: !!p.bundles })));
 route("GET", "/api/admin/gateways", (c) => {
   if (c.user?.role !== "admin") fail(404, "Not found");
   return Object.entries(providers).map(([id, p]) => ({ id, label: p.label, enabled: p.enabled(), missing: p.keys.filter((k) => !env[k]), webhook: p.webhook ? `${APP_URL}/api/webhooks/${id}` : null }));
@@ -137,10 +150,12 @@ route("POST", "/api/billing/checkout", async (c) => {
   const u = requireUser(c.user);
   if (!u.email_verified) fail(403, "Please verify your email address first");
   limit("pay:" + u.id, 15, 3600);
-  const { provider } = await c.body();
+  const { provider, months: m } = await c.body();
+  const plan = bundle(m ?? 1) ?? fail(400, "Choose a membership bundle from the list");
   const p = enabled(provider);
-  if (p.recurring() && u.auto_renew) fail(409, "You already have an auto-renewing membership. Cancel it before choosing another method.");
-  return p.checkout(u);
+  if (plan.months > 1 && !p.bundles) fail(400, "This payment method sells single months only. Choose another method for a bundle.");
+  if (plan.months === 1 && p.recurring() && u.auto_renew) fail(409, "You already have an auto-renewing membership. Cancel it before choosing another method.");
+  return p.checkout(u, plan.months);
 });
 route("POST", "/api/billing/confirm", async (c) => {
   const u = requireUser(c.user);

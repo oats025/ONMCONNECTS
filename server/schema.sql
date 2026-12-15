@@ -94,6 +94,7 @@ create table if not exists payments (
   note text, created_at timestamptz not null default now(), paid_at timestamptz, period_end timestamptz,
   unique (provider, provider_ref)
 );
+alter table payments add column if not exists months int not null default 1;
 create table if not exists reminders (user_id uuid references users on delete cascade, key text, primary key (user_id, key));
 create table if not exists emails (
   id uuid primary key default gen_random_uuid(), to_addr text not null, subject text not null, body text not null,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Security, FeatureButton } from "./extras";
+import { Security, FeatureButton, BundlePicker } from "./extras";
 import { api, upload, useLoad, useSession, go, here, Link, Card, Form, Input, PhoneInput, Note, Err, Empty, Loading, money, date, Badges, COUNTRIES } from "./ui";
 import { Editor, Report } from "./market";
 import { Alerts, Invite } from "./growth";
@@ -20,7 +20,7 @@ function Billing() {
   const { me, refresh } = useSession(); const m = me.user.membership;
   const { data: providers } = useLoad("/billing/providers");
   const history = useLoad("/billing/history");
-  const [msg, setMsg] = useState(""); const [error, setError] = useState("");
+  const [msg, setMsg] = useState(""); const [error, setError] = useState(""); const [months, setMonths] = useState(1);
   useEffect(() => {
     const q = new URLSearchParams(here().search), provider = q.get("provider");
     if (!provider) return;
@@ -34,7 +34,7 @@ function Billing() {
   const pay = async (id: string) => {
     setError(""); setMsg("");
     try {
-      const r = await api("/billing/checkout", { provider: id });
+      const r = await api("/billing/checkout", { provider: id, months });
       location.href = r.url;
     } catch (e: any) { setError(e.message); }
   };
@@ -43,8 +43,10 @@ function Billing() {
     {msg && <p className="note pre">{msg}</p>}<Err>{error}</Err>
     {m.auto_renew ? <><p>Auto-renewal is on. Next renewal {date(m.paid_until)}.</p>
       <button className="btn" onClick={async () => { if (!confirm("Cancel auto-renewal?")) return; try { await api("/billing/cancel", {}); await refresh(); setMsg("Auto-renewal cancelled."); } catch (e: any) { setError(e.message); } }}>Cancel membership</button></>
-      : providers?.length ? <div className="methods">{providers.map((p: any) => <button key={p.id} className="method" onClick={() => pay(p.id)}>
-        <b>{p.label}</b><span>{p.methods}</span><small>{p.recurring ? "Renews automatically" : "One month, renew when you choose"}</small></button>)}</div>
+      : providers?.length ? <><h3>Choose your plan</h3><BundlePicker value={months} onChange={setMonths} /><h3>Pay with</h3>
+        <div className="methods">{providers.filter((p: any) => months === 1 || p.bundles).map((p: any) => <button key={p.id} className="method" onClick={() => pay(p.id)}>
+        <b>{p.label}</b><span>{p.methods}</span><small>{months > 1 ? `One payment for ${months} months, no automatic renewal` : p.recurring ? "Renews automatically" : "One month, renew when you choose"}</small></button>)}</div>
+        {months > 1 && providers.some((p: any) => !p.bundles) && <p className="muted small">PayPal sells single months only.</p>}</>
       : <Note>No payment method is switched on yet. The site owner needs to add payment keys.</Note>}
     <h2>Payment history</h2>
     {history.data?.length ? <div className="table"><table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead>

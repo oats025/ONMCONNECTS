@@ -49,6 +49,9 @@ cancellation with every gateway you switch on, and check an email arrives.
 ## Equipment and logistics
 Two extra sections, `/equipment` (machinery, vehicles, spare parts) and `/logistics` (haulage, freight, customs, warehousing, inspection). They use the same US$50 a month membership as everything else. A sixth account type, "Equipment & Logistics Provider", can publish them; mine owners, suppliers and mining companies can too. Categories and fields are in shared/config.ts.
 
+## Membership bundles
+Members can prepay 1, 3, 6 or 12 months: US$50, US$135 (10% off), US$255 (15% off) and US$480 (20% off). Edit `BUNDLES` in shared/config.ts to change them. Bundles are one payment with no automatic renewal, available with Stripe, DPO Pay and crypto; PayPal sells the monthly auto-renewing plan only. The credited months are checked against the amount the provider confirms, so a cheaper payment can never buy a longer bundle.
+
 ## Requests, news and languages
 - **Requests for quotes** (/requests): members post what they need (minerals, equipment, transport). Details and budget are for active members; sellers, equipment dealers and logistics providers respond, which opens a private conversation. Open for 30 days; limited to 5 posts a day; admins can remove a request.
 - **News** (/news): write articles in the admin "news" tab. Published ones get their own page, search markup and a sitemap entry.

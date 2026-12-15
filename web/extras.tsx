@@ -56,3 +56,15 @@ export function FeatureButton({ id }: { id: string }) {
   const [done, set] = useState(false);
   return <button className="btn" disabled={done} onClick={async () => { await api(`/listings/${id}/feature-request`, {}); set(true); }}>{done ? "Requested ✓" : "★ Feature"}</button>;
 }
+
+import { BUNDLES, PRICE_USD } from "../shared/config";
+/** Membership bundles: pay for more months at once and save. */
+export function BundlePicker({ value, onChange }: { value?: number; onChange?: (months: number) => void }) {
+  return <div className="bundles" role={onChange ? "radiogroup" : undefined}>{BUNDLES.map((b) => {
+    const save = Math.round((1 - b.usd / (b.months * PRICE_USD)) * 100), on = value === b.months;
+    const inner = <><b>{b.months === 1 ? "1 month" : `${b.months} months`}</b><span className="price">US${b.usd}</span>
+      <small>{save > 0 ? `Save ${save}% (US$${(b.usd / b.months).toFixed(2)} a month)` : "Renews automatically where available"}</small></>;
+    return onChange ? <button key={b.months} type="button" role="radio" aria-checked={on} className={"bundle" + (on ? " on" : "")} onClick={() => onChange(b.months)}>{inner}</button>
+      : <div key={b.months} className="bundle">{inner}</div>;
+  })}</div>;
+}

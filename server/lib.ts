@@ -61,11 +61,12 @@ export async function sendEmail(to: string, subject: string, body: string) {
   await sql`insert into emails (to_addr, subject, body) values (${to}, ${subject}, ${body})`;
   flushEmails().catch((e) => console.error("email", e.message));
 }
-let flushing = false;
+let flushing = false, again = false;
 export async function flushEmails() {
-  if (flushing) return;
+  if (flushing) { again = true; return; } // a run is already sending: it will look at the queue once more
   flushing = true;
-  try {
+  try { do {
+    again = false;
     const rows = await sql`select * from emails where sent_at is null and attempts < 5 order by created_at limit 500`;
     for (const m of rows) {
       if (!env.RESEND_API_KEY) {
@@ -82,7 +83,7 @@ export async function flushEmails() {
       if (r.ok) await sql`update emails set sent_at = now() where id = ${m.id}`;
       else await sql`update emails set attempts = attempts + 1, error = ${(await r.text()).slice(0, 500)} where id = ${m.id}`;
     }
-  } finally { flushing = false; }
+  } while (again); } finally { flushing = false; }
 }
 
 // ---------- realtime + notifications ----------

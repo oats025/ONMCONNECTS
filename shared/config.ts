@@ -1,5 +1,13 @@
 import { DIAL_CODES } from "./dialcodes";
 export const PRICE_USD = 50;
+/** Prepaid membership bundles: pay for several months at once and save. Prices are in US$. */
+export const BUNDLES = [
+  { months: 1, usd: 50 },
+  { months: 3, usd: 135 },   // 10% off
+  { months: 6, usd: 255 },   // 15% off
+  { months: 12, usd: 480 },  // 20% off
+];
+export const bundle = (months: unknown) => BUNDLES.find((b) => b.months === Number(months));
 export const TRIAL_DAYS = 7;
 
 export const ACCOUNT_TYPES = {

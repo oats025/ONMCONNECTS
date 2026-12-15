@@ -478,3 +478,17 @@ test("requests for quotes and news", async () => {
   const html = await (await fetch(BASE + "/news/chrome-prices-rise")).text(); expect(html).toContain("NewsArticle");
   expect(await (await fetch(BASE + "/sitemap.xml")).text()).toContain("/news/chrome-prices-rise");
 });
+
+test("membership bundles: prepaid months are credited once and only for the right amount", async () => {
+  const bu = await join("bundle@example.com", "investor"); await expire(bu);
+  expect((await req(bu, "POST", "/api/billing/checkout", { provider: "stripe", months: 5 })).status).toBe(400); // not a bundle
+  expect((await req(bu, "POST", "/api/billing/checkout", { provider: "paypal", months: 3 })).status).toBe(400); // PayPal sells months only
+  expect((await req(bu, "POST", "/api/billing/checkout", { provider: "stripe", months: 3 })).data.url).toContain("stripe.test");
+  const paid = (amount: number, months: number, id: string) => ({ type: "checkout.session.completed", data: { object: { id, mode: "payment", payment_status: "paid", client_reference_id: bu.id, amount_total: amount, currency: "usd", metadata: { months: String(months) } } } });
+  await stripeEvent(paid(5000, 12, "cs_cheat")); // paid for one month, claims twelve
+  expect((await me(bu)).membership.state).toBe("expired");
+  await stripeEvent(paid(13500, 3, "cs_ok")); await stripeEvent(paid(13500, 3, "cs_ok"));
+  const m = (await me(bu)).membership;
+  expect(m.state).toBe("active"); expect(m.auto_renew).toBe(false); expect(days(m.paid_until)).toBeGreaterThan(88); expect(days(m.paid_until)).toBeLessThan(93);
+  const list = (await req(bu, "GET", "/api/billing/providers")).data; expect(list.find((p: any) => p.id === "paypal").bundles).toBe(false);
+});

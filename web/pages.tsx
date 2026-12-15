@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, upload, useLoad, useSession, go, here, href, Link, Card, Form, Input, PhoneInput, Note, Badges, Err, COUNTRIES, ACCOUNT_TYPES } from "./ui";
 import { PRICE_USD, TRIAL_DAYS } from "../shared/config";
 import { DEFAULTS } from "./copy";
+import { BundlePicker } from "./extras";
 import { Explore, Faq, HowItWorks, WhoFor, Trust, GuideTeasers } from "./growth";
 
 export function Membership() {
@@ -13,6 +14,7 @@ export function Membership() {
     <p className="trial-days">{TRIAL_DAYS} DAYS FREE TRIAL</p>
     <p className="then">Then ${PRICE_USD} USD per month.</p>
     <ul><li>List minerals, mines, investment opportunities, mining equipment and logistics services</li><li>Message mine owners and investors privately</li><li>See contact details, assay certificates and reports</li><li>No card needed for the trial. Cancel any time.</li></ul>
+    <h3 className="ways-title">Save with a bundle</h3><BundlePicker />
     <Link className="btn gold" to={me.user ? "/dashboard?tab=membership" : "/register"}>{me.user ? "Manage membership" : "Join ONMCONNECT"}</Link>
     {ways?.length > 0 && <><h3 className="ways-title">Ways to pay</h3>
       <div className="ways">{ways.map((p: any) => <div key={p.id}><b>{p.label}</b><span>{p.methods}</span></div>)}</div></>}
