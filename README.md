@@ -52,6 +52,9 @@ Two extra sections, `/equipment` (machinery, vehicles, spare parts) and `/logist
 ## Membership bundles
 Members can prepay 1, 3, 6 or 12 months: US$50, US$135 (10% off), US$255 (15% off) and US$480 (20% off). Edit `BUNDLES` in shared/config.ts to change them. Bundles are one payment with no automatic renewal, available with Stripe, DPO Pay and crypto; PayPal sells the monthly auto-renewing plan only. The credited months are checked against the amount the provider confirms, so a cheaper payment can never buy a longer bundle.
 
+## Equipment Listing Pack
+Sellers without a membership can buy 5 equipment listings for US$30 (each public for 60 days after approval). Change `EQUIPMENT_PACK` in shared/config.ts. It is one payment (Stripe, DPO or crypto; not PayPal) and does not give messaging or buyer contact details, which still need a membership. Members with an active membership publish equipment listings without using credits.
+
 ## Requests, news and languages
 - **Requests for quotes** (/requests): members post what they need (minerals, equipment, transport). Details and budget are for active members; sellers, equipment dealers and logistics providers respond, which opens a private conversation. Open for 30 days; limited to 5 posts a day; admins can remove a request.
 - **News** (/news): write articles in the admin "news" tab. Published ones get their own page, search markup and a sitemap entry.

@@ -3,7 +3,7 @@ import { Security, FeatureButton, BundlePicker } from "./extras";
 import { api, upload, useLoad, useSession, go, here, Link, Card, Form, Input, PhoneInput, Note, Err, Empty, Loading, money, date, Badges, COUNTRIES } from "./ui";
 import { Editor, Report } from "./market";
 import { Alerts, Invite } from "./growth";
-import { PRICE_USD, SELLER_TYPES, KINDS } from "../shared/config";
+import { PRICE_USD, SELLER_TYPES, KINDS, EQUIPMENT_PACK } from "../shared/config";
 
 function MembershipBanner() {
   const { me } = useSession(); const m = me.user.membership;
@@ -31,10 +31,10 @@ function Billing() {
     if (!["stripe", "paypal"].includes(provider)) api("/billing/confirm", { provider, ref: ref || "return" }).then(done).catch((e) => { setMsg(""); setError(e.message); });
     else setTimeout(done, 3000);
   }, []);
-  const pay = async (id: string) => {
+  const pay = async (id: string, product?: string) => {
     setError(""); setMsg("");
     try {
-      const r = await api("/billing/checkout", { provider: id, months });
+      const r = await api("/billing/checkout", { provider: id, months, product });
       location.href = r.url;
     } catch (e: any) { setError(e.message); }
   };
@@ -48,6 +48,11 @@ function Billing() {
         <b>{p.label}</b><span>{p.methods}</span><small>{months > 1 ? `One payment for ${months} months, no automatic renewal` : p.recurring ? "Renews automatically" : "One month, renew when you choose"}</small></button>)}</div>
         {months > 1 && providers.some((p: any) => !p.bundles) && <p className="muted small">PayPal sells single months only.</p>}</>
       : <Note>No payment method is switched on yet. The site owner needs to add payment keys.</Note>}
+    {SELLER_TYPES.includes(me.user.account_type) && providers?.some((p: any) => p.bundles) && <>
+      <h2>Equipment Listing Pack · US${EQUIPMENT_PACK.usd}</h2>
+      <p>Sell mining machinery without a monthly membership: {EQUIPMENT_PACK.listings} equipment listings, each public for {EQUIPMENT_PACK.days} days after approval. One payment, no renewal. Contact details of buyers and messaging still need a membership.</p>
+      <p><b>Listings left: {me.user.equipment_credits ?? 0}</b></p>
+      <div className="methods">{providers.filter((p: any) => p.bundles).map((p: any) => <button key={p.id} className="method" onClick={() => pay(p.id, "equipment_pack")}><b>{p.label}</b><span>US${EQUIPMENT_PACK.usd} for {EQUIPMENT_PACK.listings} listings</span></button>)}</div></>}
     <h2>Payment history</h2>
     {history.data?.length ? <div className="table"><table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead>
       <tbody>{history.data.map((p: any) => <tr key={p.provider_ref}><td>{date(p.created_at)}</td><td>{p.provider}</td><td className="ref">{p.provider_ref}</td><td>US${p.amount_cents / 100}</td><td>{p.status}</td></tr>)}</tbody></table></div> : <Empty>No payments yet.</Empty>}

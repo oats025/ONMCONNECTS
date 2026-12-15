@@ -8,6 +8,15 @@ export const BUNDLES = [
   { months: 12, usd: 480 },  // 20% off
 ];
 export const bundle = (months: unknown) => BUNDLES.find((b) => b.months === Number(months));
+/** Equipment listing pack: sell machinery without a monthly membership. */
+export const EQUIPMENT_PACK = { usd: 30, listings: 5, days: 60 };
+export type Plan = { product: "membership" | "equipment_pack"; months: number; usd: number; name: string };
+/** What is being bought: a membership bundle (default) or the equipment listing pack. */
+export function plan(product: unknown, months: unknown = 1): Plan | undefined {
+  if (product === "equipment_pack") return { product, months: 0, usd: EQUIPMENT_PACK.usd, name: `ONMCONNECT Equipment Listing Pack, ${EQUIPMENT_PACK.listings} listings` };
+  const b = bundle(months ?? 1);
+  return b && { product: "membership", months: b.months, usd: b.usd, name: `ONMCONNECT Membership, ${b.months} month${b.months > 1 ? "s" : ""}` };
+}
 export const TRIAL_DAYS = 7;
 
 export const ACCOUNT_TYPES = {

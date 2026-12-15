@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql, fail, env, APP_URL, sendEmail, notify, type User } from "./lib";
 import { rewardInviter } from "./growth";
-import { PRICE_USD, bundle } from "../shared/config";
+import { PRICE_USD, bundle, EQUIPMENT_PACK, type Plan } from "../shared/config";
 
 export const CENTS = PRICE_USD * 100;
 export const base = (name: string, fallback: string) => env[name] || fallback;
@@ -37,10 +37,27 @@ export async function settle(userId: string, provider: string, ref: string, amou
   await rewardInviter(userId).catch((e) => console.error("referral", e.message));
   return true;
 }
+/** An equipment listing pack: adds listing credits once per provider reference. Does not change the membership. */
+export async function settlePack(userId: string, provider: string, ref: string, amountCents: number, currency = "USD") {
+  if (currency.toUpperCase() !== "USD" || !(amountCents >= EQUIPMENT_PACK.usd * 100)) { console.warn("pack payment ignored: wrong amount", provider, ref, amountCents, currency); return false; }
+  const done = await sql.begin(async (tx) => {
+    const [u] = await tx`select id, email from users where id = ${userId} for update`;
+    if (!u) return null;
+    await tx`insert into payments (user_id, provider, provider_ref, amount_cents, months, product) values (${userId}, ${provider}, ${ref}, ${amountCents}, 0, 'equipment_pack') on conflict (provider, provider_ref) do nothing`;
+    const [p] = await tx`update payments set status = 'paid', paid_at = now(), amount_cents = ${amountCents} where provider = ${provider} and provider_ref = ${ref} and status <> 'paid' and user_id = ${userId} returning id`;
+    if (!p) return null;
+    await tx`update users set equipment_credits = equipment_credits + ${EQUIPMENT_PACK.listings} where id = ${userId}`;
+    return u.email as string;
+  });
+  if (!done) return false;
+  await sendEmail(done, "ONMCONNECT equipment pack received", `Thank you. We received US$${(amountCents / 100).toFixed(2)}.\nYou can now publish ${EQUIPMENT_PACK.listings} equipment listings. Each stays public for ${EQUIPMENT_PACK.days} days after approval.`);
+  await notify(userId, `Equipment pack received: ${EQUIPMENT_PACK.listings} listings added.`, "/dashboard?tab=new");
+  return true;
+}
 export type Provider = {
   keys: string[]; poll?: (ref: string) => Promise<boolean>;
   label: string; methods: string; recurring: () => boolean; bundles?: boolean; enabled: () => boolean;
-  checkout: (u: User, months?: number) => Promise<{ url?: string; instructions?: string; form?: { action: string; fields: Record<string, string> }; ref?: string }>;
+  checkout: (u: User, plan: Plan) => Promise<{ url?: string; instructions?: string; form?: { action: string; fields: Record<string, string> }; ref?: string }>;
   confirm?: (ref: string, u: User) => Promise<boolean>;
   cancel?: (sub: any) => Promise<void>;
   webhook?: (raw: string, req: Request) => Promise<unknown>;

@@ -95,6 +95,9 @@ create table if not exists payments (
   unique (provider, provider_ref)
 );
 alter table payments add column if not exists months int not null default 1;
+alter table payments add column if not exists product text not null default 'membership';
+alter table users add column if not exists equipment_credits int not null default 0;
+alter table listings add column if not exists pack_until timestamptz;
 create table if not exists reminders (user_id uuid references users on delete cascade, key text, primary key (user_id, key));
 create table if not exists emails (
   id uuid primary key default gen_random_uuid(), to_addr text not null, subject text not null, body text not null,

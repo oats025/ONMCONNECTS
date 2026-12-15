@@ -3,7 +3,7 @@ import { Reviews } from "./extras";
 import { api, upload, useLoad, useSession, go, here, href, Link, Card, Gem, Badges, Form, Input, Err, Note, Loading, Empty, money, Share, date, COUNTRIES, ACCOUNT_TYPES } from "./ui";
 import { SaveSearch, Explore } from "./growth";
 import { type Landing } from "../shared/config";
-import { FIELDS, KINDS, CATEGORIES, EQUIPMENT_CONDITION, MINERALS, OP_STATUS, OPPORTUNITY_TYPES, DOC_PURPOSES, type Kind } from "../shared/config";
+import { FIELDS, KINDS, EQUIPMENT_PACK, CATEGORIES, EQUIPMENT_CONDITION, MINERALS, OP_STATUS, OPPORTUNITY_TYPES, DOC_PURPOSES, type Kind } from "../shared/config";
 
 const INTRO: Record<Kind, string> = {
   mineral: "Produce listed directly by mine owners and mineral suppliers.",
@@ -26,7 +26,8 @@ export function Browse({ kind, place }: { kind: Kind; place?: Landing }) {
   const { data, error } = useLoad("/listings?" + params);
   const apply = (next: URLSearchParams) => { history.replaceState(null, "", href(here().pathname + "?" + next)); setQuery(next); };
   return <>
-    <header className="page-head"><div className="wrap"><p className="eyebrow">ONMCONNECT</p><h1>{place?.h1 ?? KINDS[kind].plural}</h1><p>{place?.intro ?? INTRO[kind]}</p></div></header>
+    <header className="page-head"><div className="wrap"><p className="eyebrow">ONMCONNECT</p><h1>{place?.h1 ?? KINDS[kind].plural}</h1><p>{place?.intro ?? INTRO[kind]}</p>
+      {kind === "equipment" && !place && <p><Link className="btn gold" to="/register?type=equipment_provider">Sell equipment: {EQUIPMENT_PACK.listings} listings for US${EQUIPMENT_PACK.usd}</Link></p>}</div></header>
     <div className="wrap section browse">
       <form key={kind + (place?.title ?? "")} className="filters" onSubmit={(e) => {
         e.preventDefault();
@@ -186,6 +187,7 @@ export function Owner({ id }: { id: string }) {
 }
 
 export function Editor({ id }: { id?: string }) {
+  const { me } = useSession();
   const { data: l, error, reload } = useLoad(id ? `/listings/${id}` : null);
   const [kind, setKind] = useState<Kind>((new URLSearchParams(location.search).get("kind") as Kind) || "mineral");
   const [saved, setSaved] = useState(""); const [problem, setProblem] = useState(""); const [expires, setExpires] = useState("");
@@ -199,6 +201,9 @@ export function Editor({ id }: { id?: string }) {
   };
   return <>
     <h2>{id ? "Edit" : "New"} {KINDS[k].label.toLowerCase()}</h2>
+    {!id && !me.user.membership.active && me.user.role !== "admin" && <Note>{kind === "equipment"
+      ? (me.user.equipment_credits > 0 ? `Without a membership, this uses 1 of your ${me.user.equipment_credits} equipment pack listings.` : <>No membership or pack listings left. <Link to="/dashboard?tab=membership">Buy an Equipment Listing Pack</Link> (US${EQUIPMENT_PACK.usd} for {EQUIPMENT_PACK.listings} listings).</>)
+      : <>Publishing this type needs an active membership. <Link to="/dashboard?tab=membership">Activate membership</Link>.</>}</Note>}
     {!id && <div className="tabs">{(Object.keys(KINDS) as Kind[]).map((x) => <button key={x} className={x === kind ? "on" : ""} onClick={() => setKind(x)}>{KINDS[x].label}</button>)}</div>}
     <Note>Every new or edited listing is reviewed by ONMCONNECT before it goes live.</Note>
     <Form key={k + (l?.updated_at ?? "")} className="form two" submit={id ? "Save and resubmit" : "Submit for review"} onSubmit={async (v) => {

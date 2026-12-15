@@ -1,33 +1,32 @@
 // Prepaid gateways (one payment = one month). A membership is only credited after the
 // provider itself confirms the money, for a reference that we created and stored.
 import { sql, env, APP_URL, fail, token, type User } from "./lib";
-import { settle, call, back, hmac, equal, CENTS, base, type Provider } from "./billing-core";
-import { PRICE_USD, bundle } from "../shared/config";
+import { settle, settlePack, call, back, hmac, equal, CENTS, base, type Provider } from "./billing-core";
+import { PRICE_USD, type Plan } from "../shared/config";
 
-type Row = { user_id: string; provider_ref: string; amount_cents: number; months: number };
+type Row = { user_id: string; provider_ref: string; amount_cents: number; months: number; product: string };
 type Spec = {
   label: string; methods: string; keys: string[];
-  start: (u: User, ref: string, months: number) => Promise<{ url?: string; form?: { action: string; fields: Record<string, string> }; ref: string }>;
+  start: (u: User, ref: string, plan: Plan) => Promise<{ url?: string; form?: { action: string; fields: Record<string, string> }; ref: string }>;
   /** Ask the provider whether this payment is complete. `notice` is the callback data, when there is one. */
   paid: (row: Row, notice?: any) => Promise<boolean>;
   notice?: (raw: string, req: Request) => Promise<{ ref: string; data?: any; reply?: unknown } | null>;
 };
-const hasValue = (amount: unknown, currency: unknown, months = 1) => String(currency).toUpperCase() === "USD" && Number(amount) >= bundle(months)!.usd;
+const hasValue = (amount: unknown, currency: unknown, usd: number) => String(currency).toUpperCase() === "USD" && Number(amount) >= usd;
 
 function prepaid(id: string, s: Spec): Provider {
   const row = async (ref: string) => (await sql`select * from payments where provider = ${id} and provider_ref = ${ref}`)[0] as Row | undefined;
   const check = async (ref: string, notice?: any) => {
     const p = await row(ref);
     if (!p || !(await s.paid(p, notice))) return false;
-    return settle(p.user_id, id, p.provider_ref, p.amount_cents, "USD", p.months);
+    return p.product === "equipment_pack" ? settlePack(p.user_id, id, p.provider_ref, p.amount_cents) : settle(p.user_id, id, p.provider_ref, p.amount_cents, "USD", p.months);
   };
   return {
     label: s.label, methods: s.methods, keys: s.keys, recurring: () => false, bundles: true,
     enabled: () => s.keys.every((k) => !!env[k]),
-    async checkout(u, months = 1) {
-      const b = bundle(months)!;
-      const r = await s.start(u, "onm-" + token(12), b.months);
-      await sql`insert into payments (user_id, provider, provider_ref, amount_cents, months) values (${u.id}, ${id}, ${r.ref}, ${b.usd * 100}, ${b.months})`;
+    async checkout(u, b) {
+      const r = await s.start(u, "onm-" + token(12), b);
+      await sql`insert into payments (user_id, provider, provider_ref, amount_cents, months, product) values (${u.id}, ${id}, ${r.ref}, ${b.usd * 100}, ${b.months}, ${b.product})`;
       return r;
     },
     // On return from the provider, look at this member's recent unpaid attempts.
@@ -54,15 +53,14 @@ const nowp = (path: string, body?: unknown) => call(base("NOWPAYMENTS_API_BASE",
 const sorted = (v: any): any => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
 const Crypto = prepaid("nowpayments", {
   label: "Cryptocurrency", methods: "Bitcoin, USDT and other coins via NOWPayments", keys: ["NOWPAYMENTS_API_KEY", "NOWPAYMENTS_IPN_SECRET"],
-  async start(_u, ref, months) {
-    const b = bundle(months)!;
-    const r = await nowp("/v1/invoice", { price_amount: b.usd, price_currency: "usd", order_id: ref, order_description: `ONMCONNECT Membership, ${b.months} month${b.months > 1 ? "s" : ""}`, ipn_callback_url: `${APP_URL}/api/webhooks/nowpayments`, success_url: back("nowpayments"), cancel_url: back("nowpayments") + "&status=cancelled" });
+  async start(_u, ref, b) {
+    const r = await nowp("/v1/invoice", { price_amount: b.usd, price_currency: "usd", order_id: ref, order_description: b.name, ipn_callback_url: `${APP_URL}/api/webhooks/nowpayments`, success_url: back("nowpayments"), cancel_url: back("nowpayments") + "&status=cancelled" });
     return { url: r.invoice_url, ref };
   },
   async paid(p, d) {
     if (!d?.payment_id) return false;
     const r = await nowp(`/v1/payment/${encodeURIComponent(d.payment_id)}`);
-    return r.payment_status === "finished" && r.order_id === p.provider_ref && hasValue(r.price_amount, r.price_currency, p.months);
+    return r.payment_status === "finished" && r.order_id === p.provider_ref && hasValue(r.price_amount, r.price_currency, p.amount_cents / 100);
   },
   async notice(raw, req) {
     const data = JSON.parse(raw);

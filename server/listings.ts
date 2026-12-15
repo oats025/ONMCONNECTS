@@ -1,9 +1,10 @@
+import { EQUIPMENT_PACK } from "../shared/config";
 import { route, sql, fail, json, text, requireUser, requireMember, membership, needId, isId, storage, limit, HIDE_LAPSED, GRACE_DAYS, type User } from "./lib";
 import { FIELDS, KINDS, SELLER_TYPES, DOC_PURPOSES, type Kind } from "../shared/config";
 
 /** A listing is publicly visible when approved and its owner is in good standing. */
 export const visible = () => HIDE_LAPSED
-  ? sql`l.status = 'approved' and not o.suspended and (o.role = 'admin' or o.trial_ends_at > now() or o.paid_until > now()
+  ? sql`l.status = 'approved' and not o.suspended and ((l.kind = 'equipment' and l.pack_until > now()) or o.role = 'admin' or o.trial_ends_at > now() or o.paid_until > now()
       or (o.paid_until > now() - make_interval(days => ${GRACE_DAYS}) and exists(select 1 from subscriptions s where s.user_id = o.id and s.status = 'active'))
       or (o.paid_until is null and o.trial_ends_at > now() - make_interval(days => ${GRACE_DAYS}) and exists(select 1 from subscriptions s where s.user_id = o.id and s.status = 'active' and s.created_at < o.trial_ends_at)))`
   : sql`l.status = 'approved' and not o.suspended`;
@@ -98,21 +99,30 @@ function clean(kind: Kind, body: any) {
 }
 
 route("POST", "/api/listings", async (c) => {
-  const u = requireMember(c.user);
+  const u = requireUser(c.user);
   if (!SELLER_TYPES.includes(u.account_type) && u.role !== "admin") fail(403, "Only mine owners, suppliers, mining companies and equipment or logistics providers can publish listings");
   limit("create:" + u.id, 20, 3600);
   const b = await c.body();
   if (!(b.kind in KINDS)) fail(400, "Unknown listing type");
+  if (b.kind !== "equipment") requireMember(u); // only equipment can be paid for per listing
   const { columns, details } = clean(b.kind, b);
-  const [l] = await sql`insert into listings ${sql({ ...columns, owner_id: u.id, kind: b.kind })} returning id`;
+  let pack: Date | null = null;
+  if (!membership(u).active && u.role !== "admin") {
+    // No membership: an equipment listing can be paid for with a listing pack credit.
+    const used = await sql`update users set equipment_credits = equipment_credits - 1 where id = ${u.id} and equipment_credits > 0 returning equipment_credits`;
+    if (!used.length) fail(402, `To publish equipment without a membership, buy an Equipment Listing Pack (US$${EQUIPMENT_PACK.usd} for ${EQUIPMENT_PACK.listings} listings).`);
+    pack = new Date(Date.now() + EQUIPMENT_PACK.days * 864e5);
+  }
+  const [l] = await sql`insert into listings ${sql({ ...columns, owner_id: u.id, kind: b.kind, pack_until: pack })} returning id`;
   await sql`update listings set details = ${details}::jsonb where id = ${l.id}`;
   return json({ id: l.id }, 201);
 });
 
 route("PUT", "/api/listings/:id", async (c) => {
-  const u = requireMember(c.user);
+  const u = requireUser(c.user);
   const [l] = await sql`select * from listings where id = ${needId(c.params[0])} and owner_id = ${u.id}`;
   if (!l) fail(404, "Not found");
+  if (!(l.kind === "equipment" && l.pack_until && new Date(l.pack_until) > new Date())) requireMember(u); // pack listings can be edited until the pack period ends
   if (l.status === "removed") fail(403, "This listing was removed by ONMCONNECT");
   const { columns, details } = clean(l.kind, await c.body());
   const licenceChanged = ["licence_number", "licence_authority", "licence_expiry", "ownership"].some((k) => (l.details[k] ?? null) !== (details[k] ?? null)) || l.title !== columns.title;

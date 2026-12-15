@@ -492,3 +492,27 @@ test("membership bundles: prepaid months are credited once and only for the righ
   expect(m.state).toBe("active"); expect(m.auto_renew).toBe(false); expect(days(m.paid_until)).toBeGreaterThan(88); expect(days(m.paid_until)).toBeLessThan(93);
   const list = (await req(bu, "GET", "/api/billing/providers")).data; expect(list.find((p: any) => p.id === "paypal").bundles).toBe(false);
 });
+
+test("equipment listing pack: sell machinery without a membership", async () => {
+  const dealer = await join("dealer@example.com", "equipment_provider", true, { company: "Dealer Ltd" }); await expire(dealer);
+  const equip = { kind: "equipment", title: "Used crusher", category: "Crushers and screens", country: "Namibia", location: "Windhoek", op_status: "Used: good",
+    brand: "Sandvik", model: "CJ412", year: 2017, quantity: 1, price: 90000, offer: "For sale", delivery: "Windhoek", description: "Runs well" };
+  expect((await req(dealer, "POST", "/api/listings", equip)).status).toBe(402); // no membership, no pack
+  expect((await req(dealer, "POST", "/api/listings", { ...equip, kind: "mine" })).status).toBe(402);
+  expect((await req(dealer, "POST", "/api/billing/checkout", { provider: "paypal", product: "equipment_pack" })).status).toBe(400); // PayPal: monthly only
+  expect((await req(dealer, "POST", "/api/billing/checkout", { provider: "stripe", product: "equipment_pack" })).data.url).toContain("stripe.test");
+  const sess = (amount: number, id: string) => ({ type: "checkout.session.completed", data: { object: { id, mode: "payment", payment_status: "paid", client_reference_id: dealer.id, amount_total: amount, currency: "usd", metadata: { product: "equipment_pack" } } } });
+  await stripeEvent(sess(1000, "cs_cheap")); // too little
+  expect((await req(dealer, "POST", "/api/listings", equip)).status).toBe(402);
+  await stripeEvent(sess(3000, "cs_pack")); await stripeEvent(sess(3000, "cs_pack")); // replay is ignored
+  expect((await me(dealer)).membership.state).toBe("expired"); // a pack is not a membership
+  expect((await req(dealer, "GET", "/api/me")).data.user.equipment_credits).toBe(5);
+  const l = await req(dealer, "POST", "/api/listings", equip); expect(l.status).toBe(201);
+  expect((await req(dealer, "GET", "/api/me")).data.user.equipment_credits).toBe(4);
+  await sql`update listings set status = 'approved', approved_at = now() where id = ${l.data.id}`;
+  expect((await req(null, "GET", "/api/listings?kind=equipment&category=Crushers%20and%20screens")).data.total).toBe(1); // public without a membership
+  expect((await req(dealer, "PUT", `/api/listings/${l.data.id}`, { ...equip, price: 85000 })).status).toBe(200);
+  await sql`update listings set status = 'approved', pack_until = now() - interval '1 day' where id = ${l.data.id}`; // pack period over
+  expect((await req(null, "GET", "/api/listings?kind=equipment&category=Crushers%20and%20screens")).data.total).toBe(0);
+  expect((await req(dealer, "PUT", `/api/listings/${l.data.id}`, equip)).status).toBe(402);
+});
