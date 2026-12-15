@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode, type FormEvent } from "react";
 import { COUNTRIES, ACCOUNT_TYPES, CURRENCIES, type Field } from "../shared/config";
+import { getLite } from "./display";
 import { DIAL_CODES, splitPhone } from "../shared/dialcodes";
 
 export { ACCOUNT_TYPES, COUNTRIES };
@@ -127,7 +128,7 @@ export function Gem({ category }: { category: string }) {
 
 export function Card({ l }: { l: any }) {
   return <Link to={`/listing/${l.id}`} className="card">
-    {l.photo ? <img src={`/api/files/${l.photo}`} alt={l.title} loading="lazy" /> : <Gem category={l.category} />}
+    {l.photo && !getLite() ? <img src={`/api/files/${l.photo}`} alt={l.title} loading="lazy" decoding="async" /> : <Gem category={l.category} />}
     <div className="card-body">
       <p className="eyebrow">{l.opportunity_type || l.category} · {l.country}</p>
       <h3>{l.title}</h3>

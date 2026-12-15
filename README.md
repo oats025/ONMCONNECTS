@@ -55,6 +55,9 @@ Members can prepay 1, 3, 6 or 12 months: US$50, US$135 (10% off), US$255 (15% of
 ## Equipment Listing Pack
 Sellers without a membership can buy 5 equipment listings for US$30 (each public for 60 days after approval). Change `EQUIPMENT_PACK` in shared/config.ts. It is one payment (Stripe, DPO or crypto; not PayPal) and does not give messaging or buyer contact details, which still need a membership. Members with an active membership publish equipment listings without using credits.
 
+## Light theme and lite mode
+Visitors can switch between the dark and a light theme (button in the menu and footer). **Lite mode** (footer) is for slow or expensive connections: no photos until the visitor taps "Load photos", no animations, system fonts instead of the web font. It switches on by itself for visitors whose browser reports a slow connection or data-saver, until they choose otherwise. Choices are remembered per browser.
+
 ## Requests, news and languages
 - **Requests for quotes** (/requests): members post what they need (minerals, equipment, transport). Details and budget are for active members; sellers, equipment dealers and logistics providers respond, which opens a private conversation. Open for 30 days; limited to 5 posts a day; admins can remove a request.
 - **News** (/news): write articles in the admin "news" tab. Published ones get their own page, search markup and a sitemap entry.

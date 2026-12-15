@@ -9,6 +9,7 @@ import { OwnerGate } from "./owner";
 import { GuidesIndex, GuidePage, Unsubscribe } from "./growth";
 import { landing } from "../shared/config";
 import { Requests, NewRequest, RequestPage, NewsIndex, NewsPage } from "./more";
+import { getTheme, getLite, toggleTheme, toggleLite } from "./display";
 import { t, getLang, setLang, LANGS } from "./i18n";
 import "./styles.css";
 
@@ -71,6 +72,7 @@ function App() {
       <nav className={menu ? "open" : ""}>
         {NAV.map(([to, label]) => <Link key={to} to={to} aria-current={path === to ? "page" : undefined}>{t(label)}</Link>)}
         <CurrencyPicker onChange={() => setCur((n) => n + 1)} />
+        <button className="themebtn" aria-label={getTheme() === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={getTheme() === "dark" ? "Light theme" : "Dark theme"} onClick={() => { toggleTheme(); setCur((n) => n + 1); }}>{getTheme() === "dark" ? "☀" : "☾"}</button>
         <select className="cur" aria-label="Language" value={getLang()} onChange={(e) => { setLang(e.target.value); setCur((n) => n + 1); }}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         {user ? <>
           {panel && <Link to={panel}>{t("Admin")}</Link>}
@@ -80,12 +82,14 @@ function App() {
         </> : <><Link to="/login">{t("Sign in")}</Link><Link to="/register" className="btn gold">{t("Join free")}</Link></>}
       </nav>
     </div></header>
-    <main key={getCurrency() + getLang()}>{page}</main>
+    <main key={getCurrency() + getLang() + getTheme() + getLite()}>{page}</main>
     <footer><div className="wrap">
       <div><div className="brand">ONM<span>CONNECT</span></div><p className="muted">{t("The world of mining, connected.")}</p></div>
       <div>{NAV.map(([to, l]) => <Link key={to} to={to}>{t(l)}</Link>)}<Link to="/guides">{t("Guides")}</Link><Link to="/news">{t("News")}</Link></div>
       <div><Link to="/about">{t("About ONMCONNECT")}</Link><Link to="/contact">{t("Contact Us")}</Link><Link to="/help">{t("Help Centre")}</Link><Link to="/terms">{t("Terms and Conditions")}</Link><Link to="/privacy">{t("Privacy Policy")}</Link></div>
       {(content.data?.contact_email || content.data?.contact_phone || content.data?.contact_address) && <p className="muted small">{[content.data.contact_address, content.data.contact_phone, content.data.contact_email].filter(Boolean).join(" · ")}</p>}
+      <div className="display muted small"><span>Display:</span><button className="themebtn" onClick={() => { toggleTheme(); setCur((n) => n + 1); }}>{getTheme() === "dark" ? "Switch to light theme" : "Switch to dark theme"}</button>
+        <button className="themebtn" aria-pressed={getLite()} onClick={() => { toggleLite(); setCur((n) => n + 1); }}>Lite mode: {getLite() ? "on" : "off"}</button><span>Lite mode uses less data: no photos until you ask, no animations, system fonts.</span></div>
       <p className="muted small">ONMCONNECT introduces members to one another and is not a party to their transactions. Do your own due diligence. © {new Date().getFullYear()}</p>
     </div></footer>
   {content.data?.contact_whatsapp && <a className="wa-float" target="_blank" rel="noopener" href={`https://wa.me/${content.data.contact_whatsapp}`} aria-label={t("Chat on WhatsApp")}>💬 <span>{t("Chat on WhatsApp")}</span></a>}

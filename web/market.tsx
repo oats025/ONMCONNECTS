@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getLite } from "./display";
 import { Reviews } from "./extras";
 import { api, upload, useLoad, useSession, go, here, href, Link, Card, Gem, Badges, Form, Input, Err, Note, Loading, Empty, money, Share, date, COUNTRIES, ACCOUNT_TYPES } from "./ui";
 import { SaveSearch, Explore } from "./growth";
@@ -96,7 +97,7 @@ export function Contact({ target, title }: { target: { listing_id?: string; user
 export function Listing({ id }: { id: string }) {
   const { me } = useSession();
   const { data: l, error, reload } = useLoad(`/listings/${id}`, [me.user?.id]);
-  const [shot, setShot] = useState(0);
+  const [shot, setShot] = useState(0); const [loadPhotos, setLoadPhotos] = useState(false);
   if (!l) return <Loading error={error} />;
   const kind = l.kind as Kind;
   const photos = l.files.filter((f: any) => f.purpose === "photo"), videos = l.files.filter((f: any) => f.purpose === "video");
@@ -112,7 +113,7 @@ export function Listing({ id }: { id: string }) {
     {l.status !== "approved" && <Note>Status: {l.status}{l.reject_reason ? `. Reason: ${l.reject_reason}` : ". It is visible only to you until approved."}</Note>}
     <div className="detail">
       <div>
-        <div className="hero-shot">{photos[shot] ? <img src={`/api/files/${photos[shot].id}`} alt={l.title} /> : <Gem category={l.category} />}</div>
+        <div className="hero-shot">{photos[shot] && (!getLite() || loadPhotos) ? <img src={`/api/files/${photos[shot].id}`} alt={l.title} decoding="async" /> : <Gem category={l.category} />}{photos[shot] && getLite() && !loadPhotos && <button className="btn" onClick={() => setLoadPhotos(true)}>Load photos (uses data)</button>}</div>
         {photos.length > 1 && <div className="thumbs">{photos.map((p: any, i: number) => <button key={p.id} onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`}><img src={`/api/files/${p.id}`} alt="" /></button>)}</div>}
         {videos.map((v: any) => <video key={v.id} controls preload="metadata" src={`/api/files/${v.id}`} />)}
         <div className="disclaimer">All details below are <b>supplied by the seller and not independently verified</b> unless marked ✓. Visit the site, check the licence with the issuing authority and use independent professional advice before paying anything.</div>
