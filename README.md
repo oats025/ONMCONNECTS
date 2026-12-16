@@ -12,7 +12,7 @@ can be administrator. Without `OWNER_EMAIL`, you can grant it by command instead
 
     docker compose exec app bun server/cli.ts make-admin you@example.com
 
-Tables are created automatically at start. `bun run seed` adds fictional SAMPLE data (development only).
+Tables are created automatically at start. `bun run seed` adds fictional test data for development only; it refuses to run in production, so a live site never contains sample data.
 
 ## Put it online
 1. Host: any service that runs a Dockerfile and keeps it running (Render, Railway, Fly.io, a VPS).
@@ -76,6 +76,7 @@ Visitors can switch between the dark and a light theme (button in the menu and f
 - **Installable app**: members can add the site to their phone's home screen (needs https).
 
 ## Before launch
+- Have a qualified lawyer review the Terms and Privacy text (web/copy.ts, also editable in the admin Content tab). The public pages no longer carry a draft banner, so do this before you take payments.
 - [ ] Lawyer review of Terms and Privacy (Admin → Content). They are drafts.
 - [ ] Confirm which licences apply to a marketplace advertising gold, diamonds and mines in your country.
 - [ ] Ask each payment provider whether they accept a mining marketplace.

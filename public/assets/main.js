@@ -126,9 +126,7 @@ ONMCONNECT staff checked the documents behind that badge on the date of review. 
 Never pay deposits, "release fees" or "export fees" to someone you have not verified. Visit the site, confirm licences with the issuing ministry, use an independent assay laboratory and escrow through a regulated institution. Report anything suspicious.
 
 ## Precious minerals
-Trading gold, diamonds and other controlled minerals needs licences and permits in most countries. Rough diamonds must comply with the Kimberley Process. Complying with the law is your responsibility.`,terms:`DRAFT: have a qualified lawyer adapt this before launch.
-
-## 1. Service
+Trading gold, diamonds and other controlled minerals needs licences and permits in most countries. Rough diamonds must comply with the Kimberley Process. Complying with the law is your responsibility.`,terms:`## 1. Service
 ONMCONNECT provides listing, discovery and messaging tools. We are not a party to any transaction between members, and are not a broker, dealer, escrow agent or investment adviser.
 
 ## 2. Membership
@@ -147,9 +145,7 @@ We may review, reject or remove listings and suspend accounts.
 Badges reflect a document check only. You must do your own due diligence.
 
 ## 7. Liability
-To the extent the law allows, ONMCONNECT is not liable for losses from dealings between members.`,privacy:`DRAFT: have a qualified lawyer adapt this to the data protection laws that apply to you before launch.
-
-## What we collect
+To the extent the law allows, ONMCONNECT is not liable for losses from dealings between members.`,privacy:`## What we collect
 Account details (name, company, email, phone, country), documents you upload, listings, messages, payment references and basic technical logs. We do not store card numbers; payment providers handle them.
 
 ## Why
