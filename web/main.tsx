@@ -30,7 +30,7 @@ function App() {
   useEffect(() => { refresh(); const on = () => { setLoc(here().pathname + here().search); setMenu(false); }; addEventListener("popstate", on); addEventListener("preview-role", () => refresh()); return () => removeEventListener("popstate", on); }, []);
   // Live updates: new messages, read receipts and notifications.
   useEffect(() => {
-    if (!me?.user?.id || (window as any).__PREVIEW__) return;
+    if (!me?.user?.id) return;
     let ws: WebSocket, timer: any, closed = false;
     const connect = () => {
       ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ws");

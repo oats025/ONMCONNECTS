@@ -34,7 +34,7 @@ export function useLoad<T = any>(path: string | null, deps: unknown[] = []) {
 }
 
 // The single-file preview has no server, so it keeps the address after "#".
-const hashed = () => !!(window as any).__PREVIEW__;
+const hashed = () => false;
 export const here = () => hashed() ? new URL(location.hash.slice(1) || "/", "https://preview.local") : new URL(location.href);
 export const href = (to: string) => (hashed() ? "#" + to : to);
 export function go(to: string) { history.pushState(null, "", href(to)); dispatchEvent(new PopStateEvent("popstate")); window.scrollTo(0, 0); }

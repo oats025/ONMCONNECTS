@@ -12,7 +12,7 @@ can be administrator. Without `OWNER_EMAIL`, you can grant it by command instead
 
     docker compose exec app bun server/cli.ts make-admin you@example.com
 
-Tables are created automatically at start. `bun run seed` adds fictional test data for development only; it refuses to run in production, so a live site never contains sample data.
+Tables are created automatically at start. The site starts empty: no sample data is included.
 
 ## Put it online
 1. Host: any service that runs a Dockerfile and keeps it running (Render, Railway, Fly.io, a VPS).
